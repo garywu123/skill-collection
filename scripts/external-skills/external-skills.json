@@ -19,7 +19,7 @@
             "name": "shuorenhua",
             "repository": "https://github.com/MrGeDiao/shuorenhua.git",
             "branch": "main",
-            "skillPath": ".",
+            "skillPath": "skills/shuorenhua",
             "licensePath": "LICENSE"
         }
     ]
