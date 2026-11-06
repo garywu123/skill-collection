@@ -13,6 +13,10 @@
 # final_review_reserve.
 max_reviews = 5
 
+# Thinking runs let the Reviewer draft its own approach before it sees the
+# Producer's. Off globally; the stage and expert tables below turn it on.
+thinking = false
+
 # Hard minutes per worker call or check command; activity never extends it.
 # Producer transient recovery is capped at one per run; checkpoints keep budgets.
 timeout_minutes = 30
@@ -107,15 +111,28 @@ reviewer = "codex:gpt-6.1-sol:xhigh"
 # default for that stage; a start --producer/--reviewer override still wins.
 # Lifecycle Skills are found next to cross-agent; override a path only when
 # needed. general loads a Skill only when skill is set here, for every general
-# run using this file.
-# [stages.feature-delivery]
+# run using this file. max_reviews and thinking replace the global value for
+# that stage. A thinking run lets the Reviewer draft its own approach before it
+# sees the Producer's; 5 is a ceiling, and clean reviews end the run earlier.
+# Delivery gets one full review plus one confirmation of the fixes.
+# Example overrides:
 # producer = "claude:claude-opus-5-5:high"
-# [stages.feature-plan]
 # skill = "C:/Users/<you>/.agents/skills/feature-plan/SKILL.md"
+[stages.feature-map]
+thinking = true
+max_reviews = 5
+
+[stages.feature-plan]
+thinking = true
+max_reviews = 5
+
+[stages.feature-delivery]
+max_reviews = 2
 
 # Optional domain-expert routing, selected with start --skill <name>.
 # Same Producer handles exploration and production; Reviewer is independent.
-# Precedence: run role override > selected expert > stage > defaults.
+# Precedence: run role override > selected expert > stage > defaults; expert
+# max_reviews and thinking likewise replace the stage and global values.
 # Existing configurations without these tables keep their current behavior.
 # Paths/IDs above remain explicit; Orch is the current conversation and is not
 # selected here. Either Claude or Codex Orch can launch the configured workers.
@@ -136,6 +153,12 @@ reviewer = "codex:gpt-6.1-sol:high"
 [experts.feature-storyboard]
 producer = "claude:claude-opus-5-5:high"
 reviewer = "codex:gpt-6.1-sol:high"
+
+# A general run for one simplification-review batch whose questions the user
+# has already answered in the interactive session.
+[experts.simplification-review]
+thinking = true
+max_reviews = 5
 
 # Delivery uses existing stage/default roles unless explicitly overridden.
 # No always-on Tester: use standalone validation for a concrete coverage gap.

@@ -52,19 +52,23 @@ def producer_prompt(
     if summary:
         lines += ["", "Run summary so far:", summary]
     if work:
-        lines += ["", "Accepted findings to fix, with the Orchestrator's guidance:", _json(work)]
+        lines += ["", "Findings to fix (disposition accepted) or answer (disposition respond), with the "
+                  "Orchestrator's guidance and any Reviewer rationale:", _json(work)]
     if answer:
         lines += ["", "The user's answer to your questions:", answer]
     lines += [
         "",
         "Rules:",
         "- Own only this stage. The Orchestrator decides when an authorized next stage starts.",
-        "- Use subagents only for substantial independent work with disjoint ownership; otherwise work serially. "
-        "Report their roles and completed work in your summary; do not guess runtime telemetry.",
+        ("- Do not delegate implementation or tests to subagents: you own every segment of this delivery."
+         if stage == "feature-delivery" else
+         "- Use subagents only for substantial independent work with disjoint ownership; otherwise work serially. "
+         "Report their roles and completed work in your summary; do not guess runtime telemetry."),
         "- When the Skill says to ask the user or to stop, return status needs-user-decision with your "
         "questions, or blocked with the blocking condition, and make no further edits.",
-        "- In outcomes, report every accepted finding listed above as fixed or not-fixed, with a rationale. "
-        "Return an empty outcomes list when none is listed.",
+        "- In outcomes, report every accepted finding listed above as fixed or not-fixed, and every respond "
+        "finding as adopted (you change the artifact to that approach) or rebutted (you keep yours and say why it "
+        "is better for this request), each with a rationale. Return an empty outcomes list when none is listed.",
         "- Change only what the request, the accepted findings, and the Skill's consistency check require.",
         "- Read confirmed decisions before asking. If a safeguard depends on an unresolved usage choice, "
         "return needs-user-decision with the question and its consequence before making dependent edits; "
@@ -101,6 +105,29 @@ def producer_prompt(
     return "\n".join(lines)
 
 
+def draft_prompt(*, stage: str, project_root: str, artifact: str, request: str) -> str:
+    """The Reviewer's independent first pass in a thinking run, before any Producer output exists."""
+    return "\n".join([
+        f'You are the read-only Reviewer in a cross-agent thinking run for stage "{stage}". '
+        "Before the Producer writes, form your own approach to the request, so that your later review "
+        "compares two independent solutions instead of only auditing one.",
+        "Do not create, modify, or delete any file, and do not commit. Any write fails the run.",
+        "Do not spawn subagents or launch other agents.",
+        "",
+        f"Project root and working directory: {project_root}",
+        f"Artifact the Producer will write or revise: {artifact}",
+        f"Request: {request}",
+        "",
+        "Read the request's upstream sources and the artifact's current version if it exists; it is input, "
+        "not the Producer's answer. Follow the stage Skill's method when one is supplied below.",
+        "Return a short outline: approach (a few sentences), key_decisions (the choices that shape the result, "
+        "each with its reason), risks, and open_questions that only the user can answer. Stay at the level a "
+        "reviewer compares against; do not write the artifact.",
+        "Write all output in English.",
+        "Your final message must be only the draft JSON object.",
+    ])
+
+
 def reviewer_prompt(
     *,
     stage: str,
@@ -120,6 +147,8 @@ def reviewer_prompt(
     segment: dict | None = None,
     diff_label: str = "Changes since the previous review",
     external: list[dict] | None = None,
+    draft: dict | None = None,
+    thinking: bool = False,
 ) -> str:
     attempt = review if attempt is None else attempt
     lines = [
@@ -163,11 +192,22 @@ def reviewer_prompt(
     if external:
         lines += ["", "The Orchestrator adopted these changes made outside the Producer into the reviewed diff. "
                   "Judge them like the rest of the diff, but do not attribute them to the Producer:", _json(external)]
+    if draft:
+        lines += [
+            "",
+            "Your independent draft, written before you saw the Producer's artifact. Compare the two solutions. "
+            "A material difference in approach, where both are workable, is an approach-gap finding that names "
+            "the trade-off; a defect in the artifact uses the other categories; a difference that changes nothing "
+            "material goes in notes. Your draft is not an authority; drop any part of it the artifact shows to be "
+            "wrong.",
+            _json(draft),
+        ]
     if earlier:
         lines += [
             "",
-            "Earlier findings. In earlier_results, report every finding under to_check as resolved or open. "
-            "Do not raise a finding under closed again:",
+            "Earlier findings. In earlier_results, report every finding under to_check as resolved or open, "
+            "with a rationale: when the Producer answered not-fixed or rebutted, say why you accept its reason "
+            "(resolved) or contest it (open). Do not raise a finding under closed again:",
             _json(earlier),
         ]
     if checks:
@@ -188,6 +228,9 @@ def reviewer_prompt(
         "with no supported trigger, consumer, or reader, such as a run report, tool limitation or task-scope "
         "disclaimer written into a document; recommend deleting it. Protections at a trust boundary and "
         "required gates are not excess.",
+        *(["- approach-gap: a material difference between two workable approaches, with the trade-off and why "
+           "it matters for this request; the Orchestrator may ask the Producer to adopt or rebut it."]
+          if thinking else []),
         "Give each finding evidence: a rule citation, a path:line, or a failing command. "
         "Rate its severity as blocker, major, or minor.",
         "Set needs_user_decision to true only when the fix changes product behavior, requested scope, technical "
@@ -212,6 +255,9 @@ def reviewer_prompt(
         "as candidates unless accepted. Original provider messages prove what that session received, not host-chat "
         "wording; mark Orch-only quotations/translations as Orch-attested. In notes name material areas/sources "
         "checked and missing evidence or tool limitations; no findings alone does not establish coverage.",
+        *(["For delivery, also judge whether each needed part is more complex than the Plan and its constraints "
+           "require. Report it as excess only when you name a smaller design that meets the same constraints and "
+           "tests; otherwise it is a note."] if stage == "feature-delivery" else []),
         "Put alternative designs, style preferences without a rule, speculative future concerns, unrelated "
         "cleanup, optional refactoring, and improvement ideas in notes. Unneeded additions in the reviewed "
         "change are excess findings, not notes.",

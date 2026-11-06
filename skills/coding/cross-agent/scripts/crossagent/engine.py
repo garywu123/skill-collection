@@ -42,6 +42,7 @@ EXTERNAL_CHANGE_ACTION = ("Report the external change. Revert it, or keep it wit
 
 NEXT_ACTION = {
     "produce": "Call next to run the Producer.",
+    "draft": "Call next to run the Reviewer's independent draft before the Producer.",
     "explore": "Use expert for direct discussion; promote only after explicit write authorization.",
     "interacting": "The user controls the expert terminal. Wait for it to return.",
     "review": "Call next to run the Reviewer.",
@@ -90,7 +91,7 @@ def start(project_root: Path, *, stage, artifact, first, request, producer, revi
         raise UsageError("--skip-review requires --first produce and --reason citing the user's opt-out")
     if adjudication is not None and adjudication not in cfg.ADJUDICATION_MODES:
         raise UsageError(f"--adjudication must be one of {', '.join(cfg.ADJUDICATION_MODES)}")
-    settings = cfg.run_settings(config)
+    settings = cfg.run_settings(config, stage, skill)
     if adjudication is not None:
         settings["adjudication"] = adjudication
     artifact_path = (project_root / artifact).resolve() if artifact else None
@@ -158,6 +159,14 @@ def start(project_root: Path, *, stage, artifact, first, request, producer, revi
         "final_status": None,
         "error": None,
     }
+    if settings["thinking"]:
+        if first == "produce" and not skip_review:
+            state["phase"], state["draft"] = "draft", {"status": "pending"}
+        else:
+            # A blind draft needs a Reviewer that has not seen the Producer's answer or discussion.
+            reason = {"review": "the artifact already exists", "explore": "production follows the expert discussion",
+                      "produce": "review is skipped"}[first]
+            state["draft"] = {"status": "skipped", "reason": reason}
     if first == "explore":
         import uuid
         session_id = str(uuid.uuid4())
@@ -192,6 +201,8 @@ def next_step(project_root: Path, run_id: str, progress=None) -> dict:
         phase = state["phase"]
         if phase in ("produce", "segment-repair"):
             return _producer_step(state, progress)
+        if phase == "draft":
+            return _draft_step(state, progress)
         if phase == "review":
             return _review_step(state, progress)
         if phase == "segment-review":
@@ -283,7 +294,8 @@ def retry_review(project_root: Path, run_id: str) -> dict:
     # Keep the failed session in cleanup history; only the Reviewer starts fresh.
     state["workers"]["reviewer"]["session_id"] = None
     state["workers"]["reviewer"]["context_tokens"] = None
-    state["phase"] = "segment-review" if state.get("return_phase") == "segment-review" else "review"
+    returned = state.get("return_phase")
+    state["phase"] = returned if returned in ("segment-review", "draft") else "review"
     state["final_status"] = None
     state["error"] = None
     store.save(state)
@@ -473,10 +485,12 @@ def status(project_root: Path, run_id: str | None) -> dict:
         return _event(state, "Current status.", adjudications=[_provenance(finding) for finding in state["findings"]],
                       orphan_worker=_orphan_worker(state))
     config = cfg.load_config(project_root)
-    effective_roles = {}
+    effective_roles, effective_settings = {}, {}
     for stage in cfg.STAGES:
         specs, sources = cfg.resolve_roles(config, stage)
         effective_roles[stage] = {role: {**spec.as_dict(), "source": sources[role]} for role, spec in specs.items()}
+        stage_settings = cfg.run_settings(config, stage)
+        effective_settings[stage] = {key: stage_settings[key] for key in cfg.STAGE_SETTINGS}
     return {
         "open_runs": [
             {key: run.get(key) for key in ("run_id", "stage", "artifact", "phase", "final_status", "updated_at")}
@@ -487,6 +501,7 @@ def status(project_root: Path, run_id: str | None) -> dict:
         "stages": config["stages"],
         "experts": config.get("experts", {}),
         "effective_roles": effective_roles,
+        "effective_settings": effective_settings,
         "config_path": str(cfg.config_path(project_root)),
         "config_exists": cfg.config_path(project_root).is_file(),
         "project_root": str(project_root.resolve()),
@@ -619,7 +634,13 @@ def _producer_step(state: dict, progress=None) -> dict:
     outcomes = {outcome["finding_id"]: outcome for outcome in data["outcomes"]}
     for finding in work:
         outcome = outcomes.get(finding["id"])
-        finding["outcome"] = outcome["result"] if outcome else "not-fixed"
+        result = outcome["result"] if outcome else "not-fixed"
+        if finding["disposition"] == "respond":
+            # An unanswered approach gap counts as not-fixed, never as a silent pass.
+            result = {"fixed": "adopted"}.get(result, result) if outcome else "not-fixed"
+        else:
+            result = {"adopted": "fixed", "rebutted": "not-fixed"}.get(result, result)
+        finding["outcome"] = result
         finding["outcome_rationale"] = outcome["rationale"] if outcome else "The Producer reported no outcome."
     if repair:
         # Only the Producer's focused checks ran; delivery checks wait for done.
@@ -646,6 +667,16 @@ def _producer_step(state: dict, progress=None) -> dict:
         store.save(state)
         return _event(state, "Producer finished; independent review explicitly waived.", changed_files=changed)
     if state["reviews_done"] >= state["settings"]["max_reviews"]:
+        # An answered approach gap is not a defect: it never forces finalization.
+        for finding in _work_list(state):
+            if finding["disposition"] == "respond" and finding["outcome"] in ("adopted", "rebutted"):
+                finding["resolution"] = "answered"
+        if not _work_list(state) and tree == _review_base(state):
+            state["phase"] = "done"
+            state["final_status"] = ("needs-user-decision" if any(c["exit_code"] != 0 for c in state["checks"])
+                                     else "independently-passed")
+            store.save(state)
+            return _event(state, f"{label} answered the last approach gaps without changes.")
         state["trees"]["finalizing"] = tree
         state["phase"] = "finalizing"
         store.save(state)
@@ -754,19 +785,26 @@ def _run_reviewer(state: dict, number: int, base: str, to_check: list[dict], pro
             to_check=to_check, diff_label=diff_label), schemas.REVIEW, progress)
     except StepFailed as exc:
         failure = exc
-    after = gitops.snapshot(root, _index(state))
-    if after != before:
-        files = gitops.changed_files(root, before, after)
-        if providers.get(state["roles"]["reviewer"]["provider"]).reviewer_cannot_write():
-            # The guard stays; only its attribution changes. The result is discarded and the budget unspent.
-            raise StepFailed(f"The work tree changed during review {number} while the write-denied Reviewer ran, so "
-                             f"the review was discarded: {', '.join(files[:10])}", role="reviewer",
-                             details={"kind": EXTERNAL_CHANGE, "changed_files": files,
-                                      "reviewed_tree": before, "changed_tree": after})
-        raise StepFailed(f"The Reviewer changed files, which fails the run: {', '.join(files[:10])}")
+    _guard_reviewer_tree(state, before, f"review {number}")
     if failure:
         raise failure
     return data, before
+
+
+def _guard_reviewer_tree(state: dict, before: str, label: str) -> None:
+    """Fail when the tree changed while the read-only Reviewer ran, attributing the change when possible."""
+    root = _root(state)
+    after = gitops.snapshot(root, _index(state))
+    if after == before:
+        return
+    files = gitops.changed_files(root, before, after)
+    if providers.get(state["roles"]["reviewer"]["provider"]).reviewer_cannot_write():
+        # The guard stays; only its attribution changes. The result is discarded and the budget unspent.
+        raise StepFailed(f"The work tree changed during {label} while the write-denied Reviewer ran, so "
+                         f"its result was discarded: {', '.join(files[:10])}", role="reviewer",
+                         details={"kind": EXTERNAL_CHANGE, "changed_files": files,
+                                  "reviewed_tree": before, "changed_tree": after})
+    raise StepFailed(f"The Reviewer changed files, which fails the run: {', '.join(files[:10])}")
 
 
 def _ingest_review(state: dict, data: dict, number: int, attempt: int, scope: str, to_check: list[dict]) -> list[str]:
@@ -774,13 +812,20 @@ def _ingest_review(state: dict, data: dict, number: int, attempt: int, scope: st
 
     In auto mode the rules run in order: escalate needs_user_decision, demote, accept
     blocker/major, note minor; a not-fixed finding the Reviewer keeps open escalates.
+    Approach gaps are Orch's call: a new one and a responded one kept open always go to Orch.
     """
     auto = state["settings"]["adjudication"] == "auto"
-    reported = {item["finding_id"]: item["result"] for item in data["earlier_results"]}
+    reported = {item["finding_id"]: item for item in data["earlier_results"]}
     pending = []
     for finding in to_check:
-        if reported.get(finding["id"]) == "resolved":
+        result = reported.get(finding["id"], {})
+        if (result.get("rationale") or "").strip():
+            finding["reviewer_rationale"] = result["rationale"].strip()
+        if result.get("result") == "resolved":
             finding["resolution"] = "resolved"
+        elif auto and finding["disposition"] == "respond":
+            finding["escalation"] = "approach-gap-still-open"
+            pending.append(finding["id"])
         elif auto and finding["outcome"] != "not-fixed":
             _auto_decide(finding, number, "accepted", "still-open")
         else:
@@ -792,11 +837,15 @@ def _ingest_review(state: dict, data: dict, number: int, attempt: int, scope: st
     for raw in data["findings"]:
         evidence = [entry.strip() for entry in raw["evidence"] if entry.strip()]
         escalate = auto and raw["needs_user_decision"]
+        if raw["category"] == "approach-gap" and not state["settings"]["thinking"]:
+            notes.append(f"Demoted, approach-gap applies only to thinking runs: {raw['claim']}")
+            continue
         if not escalate and not evidence:
             notes.append(f"Demoted, no evidence: {raw['claim']}")
             continue
-        if not escalate and attempt > 1 and raw["severity"] != "blocker" and raw["category"] != "regression":
-            notes.append(f"Demoted, only blockers and regressions count after the first review: {raw['claim']}")
+        if (not escalate and attempt > 1 and raw["severity"] != "blocker"
+                and raw["category"] not in ("regression", "excess")):
+            notes.append(f"Demoted, only blockers, regressions and excess count after the first review: {raw['claim']}")
             continue
         count += 1
         finding = {
@@ -819,7 +868,9 @@ def _ingest_review(state: dict, data: dict, number: int, attempt: int, scope: st
             "history": [],
         }
         state["findings"].append(finding)
-        if not auto or escalate:
+        if auto and not escalate and raw["category"] == "approach-gap":
+            finding["escalation"] = "approach-gap"
+        if not auto or escalate or raw["category"] == "approach-gap":
             pending.append(finding["id"])
         elif raw["severity"] in ("blocker", "major"):
             _auto_decide(finding, number, "accepted", "blocker-or-major")
@@ -918,7 +969,8 @@ def _attempt(state: dict, role: str, provider, build_prompt, schema: dict, fresh
     record = {"run_id": state["run_id"], "item": state.get("item", state["artifact"]),
               "stage": state["stage"], "artifact": state["artifact"], "call": len(calls) + 1,
               "role": role, "round": f"P{state.get('reviews_done', 0)}" if role == "producer" else
-              f"R{state.get('reviews_done', 0) + 1}", "segment": len(state.get("producer_checkpoints", [])) + 1,
+              "D0" if state.get("phase") == "draft" else f"R{state.get('reviews_done', 0) + 1}",
+              "segment": len(state.get("producer_checkpoints", [])) + 1,
               "provider": state["roles"][role]["provider"], "configured_model": call.model,
               "configured_effort": call.effort, "generation": worker["generation"],
               "session_id": call.session_id, "session_reason": reason,
@@ -1009,12 +1061,17 @@ def _call(state: dict, role: str, prompt: str, schema: dict, session_id: str | N
         except (OSError, UnicodeError) as exc:
             raise StepFailed(f"Cannot load stage Skill {path}: {exc}") from exc
         loaded_skill = {"name": state["stage"], "path": str(path), "sha256": hashlib.sha256(content).hexdigest()}
+        drafting = not producer and state.get("phase") == "draft"
         purpose = "Execute this stage within the request." if producer else (
+            "Method for your independent draft only: do not write the artifact or any file. "
+            "The read-only Reviewer role above takes precedence." if drafting else
             "Review criteria only: do not execute this Skill's writing or implementation workflow. "
             "The read-only Reviewer role above takes precedence.")
         prompt += ("\n\nStage Skill supplied by CLI (complete content; references resolve from "
                    + str(path.parent) + "):\n" + purpose + "\n" + body)
-        if not producer:
+        if drafting:
+            prompt += "\n\nRemain read-only and return only the draft JSON."
+        elif not producer:
             prompt += "\n\nRemain read-only. Judge the artifact and return only the review result JSON."
     return providers.Call(
         loaded_skill=loaded_skill,
@@ -1078,6 +1135,7 @@ def _reviewer_prompt(state: dict, number: int, diff: str, summary: str | None, t
             "severity": finding["severity"],
             "claim": finding["claim"],
             "evidence": finding["evidence"],
+            "disposition": finding["disposition"],
             "guidance": finding["rationale"],
             "producer_outcome": finding["outcome"],
             "producer_rationale": finding["outcome_rationale"],
@@ -1107,14 +1165,40 @@ def _reviewer_prompt(state: dict, number: int, diff: str, summary: str | None, t
         segment=segment,
         diff_label=diff_label,
         external=[{key: item[key] for key in ("files", "reason")} for item in state.get("external_adoptions", [])],
+        # Only the first review compares; later reviews follow the findings it raised.
+        draft=(state.get("draft") or {}).get("result") if number == 1 and segment is None else None,
+        thinking=state["settings"]["thinking"],
     )
+
+
+def _draft_step(state: dict, progress=None) -> dict:
+    """Run the Reviewer's independent draft; it never reaches the Producer and costs no review."""
+    root = _root(state)
+    before = gitops.snapshot(root, _index(state))
+    failure = None
+    try:
+        data = _invoke(state, "reviewer", lambda summary: prompts.draft_prompt(
+            stage=state["stage"], project_root=state["project_root"], artifact=state["artifact"],
+            request=state["request"]), schemas.DRAFT, progress)
+    except StepFailed as exc:
+        failure = exc
+    _guard_reviewer_tree(state, before, "the Reviewer draft")
+    if failure:
+        raise failure
+    state["draft"] = {"status": "done", "result": data, "at": store.now()}
+    state["phase"] = "produce"
+    store.save(state)
+    return _event(state, "Reviewer draft recorded; it stays hidden from the Producer.")
 
 
 def _work_item(finding: dict) -> dict:
     item = {key: finding[key] for key in ("id", "severity", "category", "claim", "evidence", "recommendation")}
+    item["disposition"] = finding["disposition"]
     item["guidance"] = finding["rationale"]
     if finding["outcome"]:
         item["previous_outcome"] = {"result": finding["outcome"], "rationale": finding["outcome_rationale"]}
+    if finding.get("reviewer_rationale"):
+        item["reviewer_rationale"] = finding["reviewer_rationale"]
     return item
 
 
@@ -1192,8 +1276,11 @@ def _dry_run(state: dict) -> dict:
         return {"dry_run": True, "message": "Nothing was started or saved.", "first": "explore",
                 "roles": state["roles"], "role_sources": state["role_sources"], "skill": state["skill"],
                 "command": command, "prompt": call.prompt, "loaded_skill": call.loaded_skill}
-    role = "producer" if state["first"] == "produce" else "reviewer"
-    if role == "producer":
+    role = "producer" if state["first"] == "produce" and state["phase"] != "draft" else "reviewer"
+    if state["phase"] == "draft":
+        prompt, schema = prompts.draft_prompt(stage=state["stage"], project_root=state["project_root"],
+                                              artifact=state["artifact"], request=state["request"]), schemas.DRAFT
+    elif role == "producer":
         prompt, schema = _producer_prompt(state, None), schemas.PRODUCER
     else:
         prompt, schema = _reviewer_prompt(state, 1, "", None), schemas.REVIEW
@@ -1243,6 +1330,10 @@ def _orphan_worker(state: dict) -> dict | None:
 
 
 def _check_decision(decision: dict, finding: dict) -> None:
+    if decision["disposition"] == "respond":
+        if finding["category"] != "approach-gap":
+            raise UsageError(f"{finding['id']} is {finding['category']}; respond applies only to approach-gap findings")
+        return
     if decision["disposition"] == "accepted":
         if finding["severity"] not in ("blocker", "major"):
             raise UsageError(f"{finding['id']} is {finding['severity']}; only blocker and major findings can be accepted")
@@ -1345,14 +1436,21 @@ def _event(state: dict, message: str, **extra) -> dict:
         "producer_auto_retries": state.get("producer_auto_retries", 0),
         "automatic_recovery_available": _can_auto_recover(state),
     }
+    if state.get("draft"):
+        event["draft"] = {key: state["draft"][key] for key in ("status", "reason") if key in state["draft"]}
+        questions = (state["draft"].get("result") or {}).get("open_questions") or []
+        if questions:
+            # For Orch only: relay a question that needs the user before the Producer runs.
+            event["draft"]["open_questions"] = questions
     if phase == "awaiting-decision":
         findings = _findings(state)
         event["pending_findings"] = [_view(findings[finding_id]) for finding_id in state["pending"]]
         event["notes"] = [note["text"] for note in state["notes"] if note["review"] == state["reviews_done"]]
         event["decision_rules"] = (
             "Decide every pending finding exactly once. accepted is allowed only for blocker or major findings; "
-            "its rationale is optional guidance for the Producer. note-only, rejected, and needs-user-decision "
-            "need a rationale and a priority."
+            "its rationale is optional guidance for the Producer. respond is allowed only for approach-gap "
+            "findings: the Producer must adopt or rebut it with a reason. note-only, rejected, and "
+            "needs-user-decision need a rationale and a priority."
         )
         if state.get("segment") and _segment_cap_reached(state):
             event["decision_rules"] += (
@@ -1396,6 +1494,8 @@ def _view(finding: dict) -> dict:
             "producer_outcome": finding["outcome"],
             "producer_rationale": finding["outcome_rationale"],
         }
+    if finding.get("reviewer_rationale"):
+        view["reviewer_rationale"] = finding["reviewer_rationale"]
     return view
 
 
@@ -1464,7 +1564,8 @@ def _segment_work(state: dict) -> list[dict]:
 
 
 def _work_list(state: dict) -> list[dict]:
-    """Accepted findings that no review or finalization has resolved yet."""
+    """Accepted or responded findings that no review or finalization has resolved yet."""
     return [
-        finding for finding in state["findings"] if finding["disposition"] == "accepted" and finding["resolution"] is None
+        finding for finding in state["findings"]
+        if finding["disposition"] in ("accepted", "respond") and finding["resolution"] is None
     ]

@@ -85,9 +85,10 @@ Within cross-agent, finish one planned segment and its focused checks before
 returning `status: checkpoint` when more authorized work remains. The summary
 must state the segment completed, actual acceptance/check evidence, changed
 areas and stable contracts, next unfinished segment, and relevant limitations.
-Use empty questions/outcomes and null blocker. This hands off to a new Producer
-session in the same run; it is not completion, an independent review pass, or a
-new revision. Do not checkpoint trivial work just to create sessions.
+Use empty questions/outcomes and null blocker. This hands off to the same or a
+new Producer session in the same run, as the run configures; it is not
+completion, an independent review pass, or a new revision. Do not checkpoint
+trivial work just to create sessions.
 
 At every segment boundary and before any checkpoint, update the Plan's current
 position: completed and next segment, remaining checks, and material blockers.
@@ -118,7 +119,8 @@ only then report `done` and update status according to real acceptance results.
 
 ## Delegation
 
-Work serially in the current context by default. Delegate only when the
+Work serially in the current context by default. Within cross-agent the Producer
+never delegates: it owns every segment. Otherwise delegate only when the
 expected saving clearly exceeds briefing, rereading, review, and integration
 cost, and every condition holds:
 

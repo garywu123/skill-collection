@@ -273,6 +273,32 @@ class AutoAdjudicationTests(unittest.TestCase):
         h.next(run_id)
         self.assertEqual(h.next(run_id)["final_status"], "independently-passed")
 
+    def test_later_reviews_keep_blockers_regressions_and_excess_and_demote_the_rest(self):
+        later = [finding("Missed blocker.", severity="blocker"),
+                 finding("Fix broke parsing.", category="regression"),
+                 finding("Fix added an unused option.", category="excess"),
+                 finding("Another missing outcome.")]
+        for scope in ("final", "segment"):
+            with self.subTest(scope=scope):
+                reviewer = [review(findings=[finding()]), review(findings=later, earlier=[("R1-001", "resolved")])]
+                if scope == "final":
+                    h = Harness(self, {"producer": [produce(), produce(outcomes=[("R1-001", "fixed")])],
+                                       "reviewer": reviewer})
+                    run_id = h.start("produce")["run_id"]
+                else:
+                    h = Harness(self, {"producer": [checkpoint(), repaired(("R1-001", "fixed"))],
+                                       "reviewer": reviewer}, **SEGMENTED)
+                    run_id = delivery(h)
+                h.next(run_id)
+                h.next(run_id)
+                h.decide(run_id, decision("R1-001", "accepted"))
+                h.next(run_id)
+                event = h.next(run_id)
+                self.assertEqual([item["claim"] for item in event["pending_findings"]],
+                                 ["Missed blocker.", "Fix broke parsing.", "Fix added an unused option."])
+                self.assertIn("Demoted, only blockers, regressions and excess count after the first review: "
+                              "Another missing outcome.", [note["text"] for note in h.state(run_id)["notes"]])
+
     def test_orch_mode_keeps_needs_user_decision_findings_as_ordinary_pending(self):
         h = Harness(self, {"producer": [produce()],
                            "reviewer": [review(findings=[finding(needs_user_decision=True, evidence=[]), finding()])]})

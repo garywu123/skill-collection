@@ -17,14 +17,16 @@ from .errors import UsageError
 STAGES = ("feature-map", "feature-plan", "feature-delivery", "general")
 PROVIDERS = ("claude", "codex", "fake")
 ROLES = ("producer", "reviewer")
-# Optional [stages.<stage>] keys: a Skill path override and complete role specs.
+# Optional [stages.<stage>] and [experts.<skill>] keys: a Skill path override and complete role specs,
+# plus run settings that replace the global value for that stage or expert.
 STAGE_KEYS = ("skill", *ROLES)
+STAGE_SETTINGS = ("max_reviews", "thinking")
 
 # Settings copied into each run, so a later config edit never changes an open run.
 REQUIRED_SETTINGS = ("max_reviews", "timeout_minutes", "rotate_at_tokens", "backlog_rejected", "max_diff_kb")
 # Optional settings and the legacy behavior they keep when a config or saved run lacks them.
 LEGACY_SETTINGS = {"checkpoint_session": "fresh", "segment_review": False, "max_segment_reviews": None,
-                   "final_review_reserve": None, "adjudication": "orch"}
+                   "final_review_reserve": None, "adjudication": "orch", "thinking": False}
 RUN_SETTINGS = (*REQUIRED_SETTINGS, *LEGACY_SETTINGS)
 CONFIG_KEYS = (*RUN_SETTINGS, "defaults", "cli", "stages", "experts", "projects")
 REQUIRED_KEYS = (*REQUIRED_SETTINGS, "defaults", "cli", "projects")
@@ -91,9 +93,17 @@ def _parse_config(text: str, path: Path) -> dict:
     return config
 
 
-def run_settings(config: dict) -> dict:
-    """The settings a run copies, with legacy values for optional keys the config omits."""
-    return {key: copy.deepcopy(config.get(key, LEGACY_SETTINGS.get(key))) for key in RUN_SETTINGS}
+def run_settings(config: dict, stage: str | None = None, expert: str | None = None) -> dict:
+    """The settings a run copies: expert, then stage, then global values, with legacy values for omitted keys."""
+    settings = {key: copy.deepcopy(config.get(key, LEGACY_SETTINGS.get(key))) for key in RUN_SETTINGS}
+    layers = [config["stages"].get(stage, {}) if stage else {},
+              config.get("experts", {}).get(expert_name(expert), {}) if expert is not None else {}]
+    for layer in layers:
+        settings.update({key: layer[key] for key in STAGE_SETTINGS if key in layer})
+    if stage == "feature-delivery":
+        # Delivery's approach is settled in the Plan; its review is a code review, never a thinking run.
+        settings["thinking"] = False
+    return settings
 
 
 def normalize_settings(settings: dict) -> dict:
@@ -263,35 +273,56 @@ def _check(config: dict, path: Path) -> None:
             raise UsageError(f"Missing or invalid [defaults] {role} in {path}")
         spec = parse_spec(value)
         configured_executable(config, spec.provider, path)
+    if not isinstance(config.get("thinking", False), bool):
+        raise UsageError(f"'thinking' in {path} must be true or false")
+    allowed = ", ".join((*STAGE_KEYS, *STAGE_SETTINGS))
     for stage, settings in config["stages"].items():
-        if stage not in STAGES or not isinstance(settings, dict) or set(settings) - set(STAGE_KEYS):
+        if stage not in STAGES or not isinstance(settings, dict):
             raise UsageError(f"[stages.{stage}] in {path} must be a table for one of {', '.join(STAGES)} "
-                             f"with only {', '.join(STAGE_KEYS)}")
-        for key, value in settings.items():
-            if not isinstance(value, str) or not value.strip():
-                raise UsageError(f"[stages.{stage}] {key} in {path} must be a nonempty string")
-            if key in ROLES:
-                try:
-                    spec = parse_spec(value)
-                except UsageError as exc:
-                    raise UsageError(f"[stages.{stage}] {key} in {path}: {exc}") from exc
-                configured_executable(config, spec.provider, path)
+                             f"with only {allowed}")
+        _check_table(config, settings, f"stages.{stage}", path)
     for expert, settings in config.get("experts", {}).items():
         if not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", expert):
             raise UsageError(f"[experts.{expert}] in {path} requires a lowercase kebab-case Skill name")
-        if not isinstance(settings, dict) or set(settings) - set(STAGE_KEYS):
-            raise UsageError(f"[experts.{expert}] in {path} must be a table with only {', '.join(STAGE_KEYS)}")
-        for key, value in settings.items():
-            if not isinstance(value, str) or not value.strip():
-                raise UsageError(f"[experts.{expert}] {key} in {path} must be a nonempty string")
-            if key in ROLES:
-                try:
-                    spec = parse_spec(value)
-                except UsageError as exc:
-                    raise UsageError(f"[experts.{expert}] {key} in {path}: {exc}") from exc
-                configured_executable(config, spec.provider, path)
+        if not isinstance(settings, dict):
+            raise UsageError(f"[experts.{expert}] in {path} must be a table with only {allowed}")
+        _check_table(config, settings, f"experts.{expert}", path)
+    if config.get("segment_review"):
+        # Segment review runs only in feature-delivery, so only its overrides must leave room for it.
+        for label, table in (("stages", config["stages"]), ("experts", config.get("experts", {}))):
+            budget = table.get("feature-delivery", {}).get("max_reviews")
+            if budget is not None and budget < config["max_segment_reviews"] + config["final_review_reserve"]:
+                raise UsageError(f"segment_review = true in {path} requires [{label}.feature-delivery] "
+                                 "max_reviews >= max_segment_reviews + final_review_reserve")
     for project, settings in config["projects"].items():
         _check_project(settings, path, project)
+
+
+def _check_table(config: dict, settings: dict, label: str, path: Path) -> None:
+    """Validate one [stages.*] or [experts.*] table: Skill and role strings, then run settings."""
+    unknown = set(settings) - set(STAGE_KEYS) - set(STAGE_SETTINGS)
+    if unknown:
+        raise UsageError(f"[{label}] in {path} must be a table with only "
+                         f"{', '.join((*STAGE_KEYS, *STAGE_SETTINGS))}; unknown {sorted(unknown)}")
+    for key, value in settings.items():
+        if key == "max_reviews":
+            if not _is_int(value) or value < 1:
+                raise UsageError(f"[{label}] max_reviews in {path} must be a positive integer")
+            continue
+        if key == "thinking":
+            if not isinstance(value, bool):
+                raise UsageError(f"[{label}] thinking in {path} must be true or false")
+            if value and label.endswith(".feature-delivery"):
+                raise UsageError(f"[{label}] thinking in {path} cannot be true: Delivery is never a thinking run")
+            continue
+        if not isinstance(value, str) or not value.strip():
+            raise UsageError(f"[{label}] {key} in {path} must be a nonempty string")
+        if key in ROLES:
+            try:
+                spec = parse_spec(value)
+            except UsageError as exc:
+                raise UsageError(f"[{label}] {key} in {path}: {exc}") from exc
+            configured_executable(config, spec.provider, path)
 
 
 def _check_project(settings: dict, path: Path, project: str) -> None:

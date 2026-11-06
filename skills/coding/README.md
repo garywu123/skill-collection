@@ -76,7 +76,10 @@ validation 写 `docs/plans/<topic>.md`，不需要 Brief、Map 或虚构的 Feat
 
 `cross-agent`（Orch）让当前会话像 PM 一样安排阶段、启动 Claude Code 或 Codex 的
 Producer 和只读 Reviewer，并汇报进度；每个 run 只处理一个阶段和一个 artifact，审阅次数有限，
-只有明确授权时 Orch 才逐 section 提交本地 commit，worker 永不 commit。CLI 命令、恢复、
+只有明确授权时 Orch 才逐 section 提交本地 commit，worker 永不 commit。Feature Map、Feature Plan
+和 simplification-review batch 默认是 thinking run：Reviewer 先独立写方案草案，再和 Producer 的产出对比，
+方案分歧由 Producer 采纳或反驳，最多 5 轮；Delivery 由一个 Producer 完成全部 segment，最多一次全面
+review 加一次修复确认。CLI 命令、恢复、
 checkpoint、配置和历史记录见 [`cross-agent/SKILL.md`](cross-agent/SKILL.md) 和
 [使用教程](_doc/cross-agent-guide.md)。
 

@@ -75,8 +75,56 @@ class ExpertConfigTests(unittest.TestCase):
                 config._parse_config(suffix + configuration_text(), Path("config.toml"))
 
     def test_expert_tables_survive_initialization_serialization(self):
-        settings = self.parse(experts={"product-brief": {"producer": "fake:expert:high", "skill": "product-brief"}})
+        settings = self.parse(experts={"product-brief": {"producer": "fake:expert:high", "skill": "product-brief"},
+                                       "simplification-review": {"thinking": True, "max_reviews": 5}})
         self.assertEqual(config._parse_config(config._render_config(settings), Path("roundtrip.toml")), settings)
+
+    def test_run_settings_take_expert_then_stage_then_global_values(self):
+        settings = self.parse(
+            experts={"simplification-review": {"thinking": True, "max_reviews": 5}},
+            stages={"feature-plan": {"thinking": True, "max_reviews": 4},
+                    "feature-delivery": {"max_reviews": 3}})
+        self.assertEqual({key: config.run_settings(settings, "feature-plan")[key] for key in config.STAGE_SETTINGS},
+                         {"max_reviews": 4, "thinking": True})
+        expert = config.run_settings(settings, "general", "simplification-review")
+        self.assertEqual((expert["max_reviews"], expert["thinking"]), (5, True))
+        delivery = config.run_settings(settings, "feature-delivery")
+        self.assertEqual((delivery["max_reviews"], delivery["thinking"]), (3, False))
+        plain = config.run_settings(settings, "general")
+        self.assertEqual((plain["max_reviews"], plain["thinking"]), (2, False), "the global value and legacy default")
+        self.assertEqual(config.run_settings(settings, "general", "unknown-expert")["max_reviews"], 2)
+
+    def test_legacy_config_and_saved_settings_keep_thinking_off(self):
+        self.assertFalse(config.run_settings(self.parse())["thinking"])
+        saved = {"max_reviews": 3}
+        self.assertFalse(config.normalize_settings(saved)["thinking"])
+        self.assertEqual(saved["max_reviews"], 3)
+
+    def test_invalid_stage_and_expert_run_settings_fail_on_config_load(self):
+        for table in ("experts", "stages"):
+            for values, message in (({"max_reviews": 0}, "max_reviews .* positive integer"),
+                                    ({"max_reviews": "5"}, "max_reviews .* positive integer"),
+                                    ({"max_reviews": True}, "max_reviews .* positive integer"),
+                                    ({"thinking": "yes"}, "thinking .* true or false")):
+                with self.subTest(table=table, values=values), self.assertRaisesRegex(UsageError, message):
+                    self.parse(**{table: {"feature-plan": values}})
+        with self.assertRaisesRegex(UsageError, "'thinking' .* true or false"):
+            self.parse(thinking="yes")
+
+    def test_delivery_is_never_a_thinking_run(self):
+        self.assertFalse(config.run_settings(self.parse(thinking=True), "feature-delivery")["thinking"])
+        self.assertTrue(config.run_settings(self.parse(thinking=True), "feature-plan")["thinking"])
+        for table in ("stages", "experts"):
+            with self.subTest(table=table), self.assertRaisesRegex(UsageError, "never a thinking run"):
+                self.parse(**{table: {"feature-delivery": {"thinking": True}}})
+
+    def test_segment_review_budget_counts_the_delivery_override(self):
+        segmented = dict(segment_review=True, max_reviews=6, max_segment_reviews=2, final_review_reserve=2)
+        for table in ("stages", "experts"):
+            with self.subTest(table=table), self.assertRaisesRegex(UsageError, rf"\[{table}.feature-delivery\]"):
+                self.parse(**{table: {"feature-delivery": {"max_reviews": 3}}}, **segmented)
+        self.assertEqual(self.parse(stages={"feature-delivery": {"max_reviews": 4}}, **segmented)["max_reviews"], 6)
+        self.parse(stages={"feature-plan": {"max_reviews": 1}}, **segmented)
 
 
 class ExpertSkillDiscoveryTests(unittest.TestCase):

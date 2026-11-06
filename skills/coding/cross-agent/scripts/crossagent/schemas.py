@@ -15,9 +15,12 @@ CATEGORIES = [
     "regression",
     "risk",
     "excess",
+    # Thinking runs only: a material difference between two workable approaches.
+    "approach-gap",
 ]
 SEVERITIES = ["blocker", "major", "minor"]
-DISPOSITIONS = ["accepted", "note-only", "rejected", "needs-user-decision"]
+# respond (thinking runs, approach-gap only): the Producer must adopt or rebut, not necessarily adopt.
+DISPOSITIONS = ["accepted", "respond", "note-only", "rejected", "needs-user-decision"]
 PRIORITIES = ["high", "medium", "low", "none"]
 
 
@@ -56,10 +59,22 @@ REVIEW = _object(
                 {
                     "finding_id": _STRING,
                     "result": {"type": "string", "enum": ["resolved", "open"]},
+                    # Why the Reviewer accepts or contests the Producer's outcome; may be empty when resolved.
+                    "rationale": _STRING,
                 }
             ),
         },
         "notes": _STRINGS,
+    }
+)
+
+# The Reviewer's own approach in a thinking run, formed before it sees the Producer's artifact.
+DRAFT = _object(
+    {
+        "approach": _STRING,
+        "key_decisions": _STRINGS,
+        "risks": _STRINGS,
+        "open_questions": _STRINGS,
     }
 )
 
@@ -75,7 +90,7 @@ PRODUCER = _object(
             "items": _object(
                 {
                     "finding_id": _STRING,
-                    "result": {"type": "string", "enum": ["fixed", "not-fixed"]},
+                    "result": {"type": "string", "enum": ["fixed", "not-fixed", "adopted", "rebutted"]},
                     "rationale": _STRING,
                 }
             ),

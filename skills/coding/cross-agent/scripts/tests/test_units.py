@@ -203,6 +203,24 @@ class SchemaTests(unittest.TestCase):
             self.assertIn("- excess:", prompt)
         self.assertIn("regression or excess caused by the latest changes", prompt)
 
+    def test_delivery_prompts_forbid_delegation_and_add_the_complexity_lens(self):
+        def reviewer(stage, thinking=False):
+            return prompts.reviewer_prompt(
+                stage=stage, review=1, max_reviews=2, project_root=".", repo_root=".", artifact="docs/plan.md",
+                skill=None, request=None, diff="", earlier=None, checks=[], summary=None, thinking=thinking)
+
+        def producer(stage):
+            return prompts.producer_prompt(stage=stage, project_root=".", artifact="docs/plan.md", skill=None,
+                                           request="Do it.", initial=True, work=[], answer=None, summary=None)
+
+        self.assertIn("more complex than the Plan", reviewer("feature-delivery"))
+        self.assertNotIn("more complex than the Plan", reviewer("feature-plan"))
+        self.assertIn("Do not delegate implementation or tests", producer("feature-delivery"))
+        self.assertNotIn("Use subagents only", producer("feature-delivery"))
+        self.assertIn("Use subagents only", producer("feature-plan"))
+        self.assertIn("- approach-gap:", reviewer("feature-plan", thinking=True))
+        self.assertNotIn("- approach-gap:", reviewer("feature-plan"))
+
 
 if __name__ == "__main__":
     unittest.main()

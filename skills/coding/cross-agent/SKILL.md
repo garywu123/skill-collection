@@ -11,9 +11,8 @@ the outcome, choose the smallest sequence of stages, delegate design,
 implementation, and review to workers, adjudicate findings, and keep the user
 informed. Each stage is one bounded run; a task may authorize several runs.
 
-The bundled `cross-agent` CLI owns every mechanism: workers and sessions,
-permissions, schemas, snapshots, budgets, retries, guards, run state, history,
-and cleanup. This Skill owns judgment: scope, authorization, adjudication, user
+The bundled `cross-agent` CLI owns every mechanism: workers, permissions,
+schemas, snapshots, budgets, guards, run state and history. This Skill owns judgment: scope, authorization, adjudication, user
 communication, and finalization. Never launch `claude` or `codex` yourself or
 open `.cross-agent/runs/`, and report a refused command instead of working
 around it; manual mechanisms lose the budget, read-only guard, and recovery.
@@ -47,6 +46,8 @@ ambiguity changes scope, permissions, or the user's gate.
 - A refactor may be `general` plan -> review -> `general` execution -> review.
 - Architecture uses `general --skill architecture-design`; a roadmap or Feature
   Map then uses `feature-map` when its lifecycle inputs apply.
+- A simplification-review batch uses `general --skill simplification-review`
+  after the user answers its questions here.
 - Selected Features run in dependency order, one run per Feature and stage.
   Report missing prerequisites; never add them to scope silently.
 - A bounded validation question uses `feature-plan` to write
@@ -117,8 +118,7 @@ cross-agent next --run <id> --stream
 ```
 
 Pass `--adjudication orch` unless the user delegated adjudication for this run,
-then `auto`; without the flag the run inherits the configuration's
-`adjudication`, which may be `auto`. `--dry-run` previews prompts and commands.
+then `auto`; omitting it inherits the configuration's value. `--dry-run` previews prompts and commands.
 For discussion before production, start with `--first explore` and
 follow [expert exploration](references/expert-exploration.md).
 
@@ -141,8 +141,7 @@ within the user's authorization and gates; call `next` again after `decide`,
 - `awaiting-answer`: relay the Producer's questions, translated into the user's
   language. Pass only an answer the user explicitly gave, now or earlier in this
   chat, quoted, with `cross-agent answer --run <id> --text "<answer>"`. Never
-  supply your own; the question exists because the Producer's Skill requires a
-  user decision.
+  supply your own.
 - A checkpoint: report the segment and continue the authorized Plan; it is
   never verified completion. When commits are authorized, follow
   [section commits](references/section-commits.md) before calling `next`.
@@ -163,14 +162,13 @@ Report worker start, handoff, findings, revisions, and stage completion
 promptly; otherwise update about every 30 to 60 seconds. A
 heartbeat means the process is running, not that work or a test succeeded.
 Report only observed values: a configured model is not an observed one, and
-`null` means unknown. Explain current work from the request, tool activity, and
-Producer summary without exposing hidden reasoning, tool arguments, or
-transcripts.
+`null` means unknown. Explain current work without exposing hidden reasoning,
+tool arguments, or transcripts.
 
 Drive the reviewed Plan's segments; keep your analysis to scope, dependencies,
-gates, and adjudication. Producer delegation follows the stage Skill, or for
-`general` only substantial independent work with disjoint ownership. Reviewers
-do not delegate.
+gates, and adjudication. A Delivery Producer never delegates; other Producers
+delegate only substantial independent work with disjoint ownership that their
+Skill allows. Reviewers do not delegate.
 
 ## Adjudicate
 
@@ -178,8 +176,8 @@ The Reviewer proposes findings; you decide, because you hold the user's intent,
 the agreed scope, and earlier corrections. You are not a second Reviewer; put
 defects you notice yourself in the completion report.
 
-Judge evidence, not severity labels. Read the cited evidence and relevant
-sections, expanding only to resolve the finding. Producer
+Judge evidence, not severity labels, reading only what resolves the finding.
+Producer
 summaries are navigation, not proof, and the test-change summary is a review
 signal, not proof that tests are adequate. A provider transcript proves what
 that session received; your translations and host-chat excerpts are
@@ -196,7 +194,10 @@ excess. An added test needs a distinct failure existing coverage misses.
 Give every open finding exactly one disposition:
 
 - `accepted`: a current `blocker` or `major` defect within scope. Only accepted
-  findings reach the Producer; add guidance such as the fix the user chose.
+  and `respond` findings reach the Producer; add guidance such as the chosen
+  fix.
+- `respond`: an `approach-gap` in a thinking run; the Producer adopts or rebuts
+  it, and a contested rebuttal returns to you.
 - `note-only`: valid but nonessential, including every `minor` defect. It goes
   to the backlog.
 - `rejected`: not a current defect. It is outside the review boundary,
@@ -275,9 +276,8 @@ when the user abandons it. Run `cross-agent forget-history --run <id>` only on
 the user's explicit request. Never delete session or history files by hand.
 
 After closing, continue to the next already authorized stage with fresh workers
-and a short handoff of the reviewed artifact, scope, current decisions and
-their sources, completed and next work, unresolved findings, gates, and
-evidence locators, not the prior transcript. An unresolved decision, a failed
+and a short handoff (artifact, scope, decisions and sources, next work, open
+findings, gates, evidence locators), not the prior transcript. An unresolved decision, a failed
 check, an unaccepted upstream result, or a missing required independent pass
 stops dependent stages.
 
@@ -289,8 +289,8 @@ final state during finalization), or `completed-without-review` (the user's
 explicit opt-out). Then report reviews and revisions used, findings by
 disposition, finalization edits, checks actually run and their results, backlog
 items, commits or why none, open user decisions, defects you noticed, a failed
-run's state path, the history path, and unknown or partial usage. Update the
-agenda, then continue an authorized next stage or stop at the endpoint.
+run's state path, the history path, and unknown or partial usage. Then update
+the agenda.
 
 ## Boundaries
 
@@ -317,3 +317,5 @@ Read a reference only when its trigger applies:
   usage, or history questions, or a stage boundary that needs a context
   handoff.
 - [Section commits](references/section-commits.md): authorized commits.
+- [Thinking and Delivery review](references/thinking-and-delivery-review.md): a
+  thinking run, an `approach-gap`, or a stage's review budget.

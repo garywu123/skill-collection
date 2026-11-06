@@ -33,10 +33,12 @@ def finding(claim="The requested outcome is missing.", severity="major", categor
 
 
 def review(findings=(), earlier=(), notes=(), write=None):
+    """earlier items are (finding_id, result) or (finding_id, result, rationale)."""
     step = {
         "output": {
             "findings": list(findings),
-            "earlier_results": [{"finding_id": fid, "result": result} for fid, result in earlier],
+            "earlier_results": [{"finding_id": item[0], "result": item[1], "rationale": item[2] if len(item) > 2 else ""}
+                                for item in earlier],
             "notes": list(notes),
         }
     }

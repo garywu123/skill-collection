@@ -49,6 +49,20 @@ class StageRoleTests(unittest.TestCase):
         self.assertEqual([(call["model"], call["effort"]) for call in h.calls("reviewer")],
                          [("default-model", "low")] * 2)
 
+    def test_stage_run_settings_are_shown_frozen_at_start_and_survive_config_edits(self):
+        draft = {"output": {"approach": "A.", "key_decisions": [], "risks": [], "open_questions": []}}
+        h = Harness(self, {"producer": [produce()], "reviewer": [draft, review()]})
+        self.configure(h, {"general": {"max_reviews": 4, "thinking": True}})
+        status = h.run("status")
+        self.assertEqual(status["effective_settings"]["general"], {"max_reviews": 4, "thinking": True})
+        self.assertEqual(status["effective_settings"]["feature-plan"], {"max_reviews": 2, "thinking": False})
+        run_id = self.general(h)["run_id"]
+        self.configure(h, {"general": {"max_reviews": 1}})
+        self.assertEqual(h.next(run_id)["phase"], "produce", "the frozen thinking setting still drafts first")
+        self.assertEqual(h.next(run_id)["phase"], "review")
+        finished = h.next(run_id)
+        self.assertEqual((finished["final_status"], finished["max_reviews"]), ("independently-passed", 4))
+
     def test_real_adapter_commands_receive_the_effective_stage_spec(self):
         selected = str(Path(sys.executable).resolve())
         h = Harness(self, {})

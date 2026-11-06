@@ -153,7 +153,7 @@ extra_dirs = []
 
 | 设置 | 使用时要知道的事 |
 |---|---|
-| `max_reviews` | 每个 run 的独立评审次数上限，不是整个任务的次数。用完后可能交由 Orch 作有限收尾，不能另开 run 刷新预算。 |
+| `max_reviews` | 每个 run 的独立评审次数上限，不是整个任务的次数。用完后可能交由 Orch 作有限收尾，不能另开 run 刷新预算。`[stages.*]` 和 `[experts.*]` 可按阶段覆盖它和 `thinking`，见 [Thinking and Delivery review](../cross-agent/references/thinking-and-delivery-review.md)。 |
 | `timeout_minutes` | 单次 worker 调用或一条验证命令的超时，不是整个任务时限。 |
 | `rotate_at_tokens` | 上次调用测得的 context 超过阈值时，下次调用换新会话。可写一个整数（两个角色共用），或 `{ producer = 250000, reviewer = 400000 }` 分角色设置。`0` 关闭该轮换；不是模型的窗口大小，也不在调用中途触发。默认值未必适合你使用的模型。 |
 | `backlog_rejected` | 关闭 run 时是否把被拒绝的 findings 也写进 backlog。 |
