@@ -35,7 +35,8 @@ round, or session. Never handwrite rows.
 ## Orchestrator Context Handoff
 
 Manage this session's context at stage boundaries, such as after a Plan passes
-and before Delivery, or after a Feature finishes and before the next, when old
+and before Delivery, or after a Feature finishes and before the next, or at a Delivery checkpoint
+while no worker runs, when old
 transcripts, repeated review rounds, or superseded instructions crowd it.
 Worker rotation never rotates this session. At a checkpoint, the Producer keeps
 the Plan's completed and next segment, actual checks, and blockers current.

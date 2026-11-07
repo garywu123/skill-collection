@@ -434,3 +434,16 @@ current: `open`, `promoted`, `resolved`, or `dismissed`.
 - Evidence: `skills/coding/cross-agent/SKILL.md:545-551 instructs 'Either revert the change' or adopt it, then retry-review.`, `skills/coding/cross-agent/SKILL.md:775-776 prohibits all project-file edits outside finalization while a run is open.`, `skills/coding/cross-agent/scripts/crossagent/engine.py:273-278 verifies that the tree was restored or adopted; it does not perform the revert.`, `skills/coding/cross-agent/scripts/tests/test_worker_ownership.py:44-54 demonstrates restoration performed externally before retry.`
 - Proposed change: In the recovery reference, identify the existing change owner/user as responsible for restoration under the current write boundary. The Orchestrator can report the files, use adopt-external for an authorized in-scope change, or wait for restoration before retrying. Do not silently introduce another Orchestrator write window.
 - Rationale: Addressed inside the accepted R1-001 rewrite guidance.
+
+## RB-0034: The smoke check claims that status and a dry-run prove nested worker launch, but neither launches...
+
+- Type: `note-only`
+- Status: `open`
+- Priority: `low`
+- Source: run `20261106-221738-general-d2c1`, finding `R1-003`
+- Artifact: `docs/plans/multi-session-workflow-proposal.md` (general)
+- Base: `9cbfc0f` with uncommitted changes
+- Claim: The smoke check claims that status and a dry-run prove nested worker launch, but neither launches a worker.
+- Evidence: `docs/plans/multi-session-workflow-proposal.md:53 says the smoke check proves a nested session can launch workers.`, `skills/coding/cross-agent/scripts/crossagent/engine.py:1272 builds a preview and reports that nothing was started or saved.`, `skills/coding/cross-agent/scripts/crossagent/providers.py:210 and :359 check executable availability, not successful authenticated execution.`, `skills/coding/cross-agent/scripts/tests/test_cli.py:411 verifies that dry-run makes no Reviewer calls.`
+- Proposed change: Relabel the smoke check as configuration and prompt validation. Use the existing P35 pilot's observed Producer and Reviewer calls as the launch check, stopping before dependent work if either cannot execute.
+- Rationale: Wording: dry-run validates configuration and prompts only; the P35 pilot's first real worker calls are the launch check. Orch fixes the label after the run.

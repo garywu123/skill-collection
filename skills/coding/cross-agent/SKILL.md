@@ -147,7 +147,10 @@ within the user's authorization and gates; call `next` again after `decide`,
   [section commits](references/section-commits.md) before calling `next`.
 - Checks handed to you, including a Feature gate suite such as UI flows or
   capacity that the Producer's sandbox cannot run: run them once outside it and
-  pass the real results with `cross-agent note --run <id> --text "<results>"`.
+  pass the real results with `cross-agent note --run <id> --text "<results>"`
+  while a Producer step is still pending; `note` is refused after it finishes.
+  [Multi-session](references/multi-session.md#delivery-evidence) gives the
+  route that also reaches the Reviewer.
 - `finalizing` or `done`: follow Finalize And Close.
 - `failed` or `blocked`: report the error and stop. When
   `automatic_recovery_available` is true, call `next` once. Explicit retries,
@@ -319,3 +322,5 @@ Read a reference only when its trigger applies:
 - [Section commits](references/section-commits.md): authorized commits.
 - [Thinking and Delivery review](references/thinking-and-delivery-review.md): a
   thinking run, an `approach-gap`, or a stage's review budget.
+- [Multi-session](references/multi-session.md): several items run one host
+  session each under a main session.
