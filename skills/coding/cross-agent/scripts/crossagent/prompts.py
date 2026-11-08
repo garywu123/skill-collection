@@ -87,6 +87,8 @@ def producer_prompt(
         "files, log paths or failed-attempt history into a document.",
         "- Keep the summary to current decisions and sources, changed behavior, completed/next work, "
         "open failures or gates, and tested-evidence locators; do not replay earlier rounds or raw logs.",
+        "- If your sandbox cannot delete a file the work removes, leave it and list its path under "
+        "'Files to delete' in the summary or checkpoint handoff; the Orchestrator deletes it.",
         "- Do not commit, and do not start another lifecycle stage.",
         "- For an execution stage, return checkpoint only after a planned segment and its focused checks, "
         "when more authorized work remains. Focused checks are the Plan's checks for that segment plus tests "

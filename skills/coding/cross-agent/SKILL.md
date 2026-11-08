@@ -251,8 +251,9 @@ At `finalizing` the CLI gives you write ownership for one bounded batch:
    with `decide`.
 4. Call `next`.
 
-Outside that batch and the acceptance edit below, edit no project file while a
-run is open; the Reviewer's independence depends on the Producer being the only
+Outside that batch, the acceptance edit below, and deleting at a checkpoint
+the files the Producer names (its sandbox cannot delete), edit no project file
+while a run is open; the Reviewer's independence depends on the Producer being the only
 writer.
 
 A review-enabled `feature-delivery` request names the run's independent review

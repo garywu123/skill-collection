@@ -52,9 +52,17 @@ selected item at Gate 2.
   the gaps. Pass the answers and their sources in the Find `--request`; the
   Find Producer records them in the findings document and sets the tracker row
   `in-review`.
-- **After each run closes.** Apply small `note-only` fixes to the reviewed
-  document yourself, then commit the gate with the backlog lines `close`
-  appended, as their own path.
+- **Promotion.** The promote request lists every selected item that changes
+  an owner's rule or text, not only the items the user decided at Gate 2;
+  check it against the findings' selected list before starting.
+- **Known decisions.** Cite in each request the earlier decisions and known
+  failures owned elsewhere (another item, an open gate), so the Reviewer does
+  not raise them again. A `needs_user_decision` finding that does not block the
+  run waits for the next gate instead of stopping the run.
+- **After each run closes.** Run the document checks the Producer's sandbox
+  could not run, such as link and budget checks, apply small `note-only` fixes
+  to the reviewed document yourself, then commit the gate with the backlog
+  lines `close` appended (in the run's project root), as their own path.
 - **Project root.** Start each run from the project root whose checks it
   needs. A Change Plan under the repository root that changes one code root
   delivers from that root with `CROSS_AGENT_CONFIG` naming the shared
@@ -77,12 +85,19 @@ is refused once the Producer returns `done` and while a review runs.
    never a session scratchpad.
 2. At each checkpoint, run the Step's focused checks the sandbox could not run
    before committing it; a failure goes back by `note` with the next call, and
-   the commit waits.
-3. The Plan makes final validation its last checkpoint. With that step pending,
+   the commit waits. A failure the Step did not cause (it also fails at the
+   base revision, or is a known load-dependent test) does not block: commit
+   with the failure stated in the message and hand it to its owning item.
+   Whole-suite runs still catch what focused lists miss, so the final
+   validation runs complete suites.
+3. The Producer's sandbox cannot delete files. At a checkpoint, delete the
+   files its handoff lists under "Files to delete" and commit the deletion with that segment; this is
+   the only file change you make while the run is open, besides finalization.
+4. The Plan makes final validation its last checkpoint. With that step pending,
    run the checks and send the short result and tested revision by `note`; the
    Producer records the one-line result in the Plan, with no log path, then
    finishes.
-4. A review repair returns finding outcomes, never a checkpoint: neither the
+5. A review repair returns finding outcomes, never a checkpoint: neither the
    guidance nor a `note` may ask the repair Producer to stop at one, or the run
    fails. Name the checks the repair affects in the accepted finding's
    guidance. After the run passes, rerun the affected
