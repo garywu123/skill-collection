@@ -51,8 +51,9 @@ foreach ($file in $files) {
 
     if ($isPlan) { continue }
 
-    # Each level-three section of a findings document is one item.
-    $sections = [regex]::Split($text, '(?m)^(?=### )') | Where-Object { $_.StartsWith('### ') }
+    # Each level-three section of a findings document is one item; it ends at the
+    # next heading of the same or higher level, so a following "## ..." is not counted.
+    $sections = [regex]::Split($text, '(?m)^(?=#{1,3} )') | Where-Object { $_.StartsWith('### ') }
     foreach ($section in $sections) {
         $itemWords = Measure-Word $section
         if ($itemWords -gt $ItemBudget) {
