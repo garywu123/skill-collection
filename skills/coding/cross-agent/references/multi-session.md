@@ -23,11 +23,12 @@ Roadmap, or Feature Map) owns the item list, order, and status.
   tracker row, and the recorded checks before starting the next. An unresolved
   decision, failed check, or missing independent pass stops the sequence.
 - **Item session** is the Orch for every run of the item and talks to the user
-  directly at each gate. It does not rotate: workers rotate inside each run by
-  `rotate_at_tokens` per role. A [context
-  handoff](reporting-and-history.md#orchestrator-context-handoff) is a fallback,
-  allowed at a stage boundary or a Delivery checkpoint while no worker runs; the
-  open run, baseline, and spent budgets continue.
+  directly at each gate. Workers rotate inside each run by `rotate_at_tokens`
+  per role; the item session itself does not, but a review batch's Find stage
+  alone can use about 200K of its context, so expect a [context
+  handoff](reporting-and-history.md#orchestrator-context-handoff) at a stage
+  boundary or a Delivery checkpoint while no worker runs; the open run,
+  baseline, and spent budgets continue.
 - **Workers** take their roles per stage from the configuration: design stages
   (findings, Map, Plan, promotion) use the configured high-end Producer;
   `feature-delivery` may set a lower-effort Producer while the Reviewer stays
@@ -47,29 +48,67 @@ go-ahead covers only the stages it names.
 Skip a stage only when its owner says it does not apply, for example no
 selected item at Gate 2.
 
+- **Gate 1.** Confirm what the owners already answer as scenarios and ask only
+  the gaps. Pass the answers and their sources in the Find `--request`; the
+  Find Producer records them in the findings document and sets the tracker row
+  `in-review`.
+- **After each run closes.** Apply small `note-only` fixes to the reviewed
+  document yourself, then commit the gate with the backlog lines `close`
+  appended, as their own path.
+- **Project root.** Start each run from the project root whose checks it
+  needs. A Change Plan under the repository root that changes one code root
+  delivers from that root with `CROSS_AGENT_CONFIG` naming the shared
+  configuration; run `status` from that root, since another root does not list
+  the run.
+- **Adjudication.** The CLI refuses `accepted` for a `minor` finding; carry a
+  minor defect inside the Plan's own acceptance, such as a failing format
+  check, in an accepted finding's guidance. Every decision carries a
+  `priority` key.
+
 ## Delivery Evidence
 
-Checks the Producer's sandbox cannot run (full regression, UI flows, capacity)
-reach the Reviewer only through the request, the artifact, and configured
-checks; `note` reaches only the next Producer call and is refused once the
-Producer returns `done`.
+Checks the Producer's sandbox cannot run (full regression, UI flows, capacity,
+and often frontend unit tests) reach the Reviewer only through the request, the
+artifact, and configured checks; `note` reaches only the next Producer call and
+is refused once the Producer returns `done` and while a review runs.
 
 1. The `start --request` names each Orch-run check (command, directory,
    filter) and its output locator: an ignored path inside the repository,
    never a session scratchpad.
-2. The Plan makes final validation its last checkpoint. With that step pending,
+2. At each checkpoint, run the Step's focused checks the sandbox could not run
+   before committing it; a failure goes back by `note` with the next call, and
+   the commit waits.
+3. The Plan makes final validation its last checkpoint. With that step pending,
    run the checks and send the short result and tested revision by `note`; the
    Producer records the one-line result in the Plan, with no log path, then
    finishes.
-3. A repair that invalidates a result ends at a checkpoint and repeats step 2.
+4. A review repair returns finding outcomes, never a checkpoint: neither the
+   guidance nor a `note` may ask the repair Producer to stop at one, or the run
+   fails. Name the checks the repair affects in the accepted finding's
+   guidance. After the run passes, rerun the affected
+   Orch-run checks on the final tree and record them in the finalization edit;
+   a failure there stops the item.
 
 ## Checkpoint Budget
 
-One run allows at most eight Producer checkpoints, shared by Steps, evidence
-handoffs, and repairs; a context handoff does not refill them. Before Delivery
-check that the Plan fits, regroup checkpoints within its verification
-constraints if not, and otherwise ask the user. Never split one Plan's Delivery
-into several runs: a new run resets the baseline and review budgets.
+One run allows at most eight Producer checkpoints, shared by Steps and evidence
+handoffs; a context handoff does not refill them. Before Delivery check that
+the Plan fits, regroup checkpoints within its verification constraints if not,
+and otherwise ask the user. Do not split one Plan's Delivery into several runs
+by choice: a new run resets the baseline and review budgets.
+`checkpoint_session = "resume"` keeps the Producer's context across
+checkpoints and repairs.
+
+## Recovery
+
+- Settings are fixed when a run starts; a configuration change applies to new
+  runs only.
+- An invalid Producer result fails the run, and `retry-producer` refuses it.
+  With the user's go-ahead, commit the work so far, close the run with
+  `--abandon`, and start a replacement `feature-delivery` run with
+  `--first review`. Its baseline is the current tree, so its request names the
+  delivery base revision (the commit before the first Step) and tells the
+  Reviewer to diff from it.
 
 ## Operator Notes
 
