@@ -106,9 +106,9 @@ checkpoints and repairs.
 - An invalid Producer result fails the run, and `retry-producer` refuses it.
   With the user's go-ahead, commit the work so far, close the run with
   `--abandon`, and start a replacement `feature-delivery` run with
-  `--first review`. Its baseline is the current tree, so its request names the
-  delivery base revision (the commit before the first Step) and tells the
-  Reviewer to diff from it.
+  `--first review --base <commit before the first Step>`, so its review diff
+  covers every delivered Step; `start` refuses a base that is not an ancestor
+  of HEAD.
 
 ## Operator Notes
 

@@ -40,6 +40,8 @@ def _parser() -> argparse.ArgumentParser:
     start.add_argument("--item", help="stable Feature ID or topic shared across stages; defaults to artifact")
     start.add_argument("--adjudication", choices=("orch", "auto"),
                        help="record the user's adjudication delegation; overrides the config value")
+    start.add_argument("--base", help="commit to diff from instead of the current tree; must be an ancestor of HEAD "
+                       "(a replacement run after delivered, committed Steps)")
     start.add_argument("--dry-run", action="store_true", help="print the first prompt and command only")
 
     expert = commands.add_parser("expert", help="run the direct Claude expert in this foreground terminal")
@@ -129,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
                 skip_review=args.skip_review,
                 reason=args.reason,
                 adjudication=args.adjudication,
+                base=args.base,
             )
         elif args.command in ("expert", "promote", "waive-review", "forget-history"):
             from . import exploration

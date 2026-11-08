@@ -112,13 +112,15 @@ input to make a check pass.
 cross-agent start --stage <stage> --artifact <path> --first <produce|review>
                   --request "<concrete request>" --adjudication <orch|auto>
                   [--item "<Feature ID or topic>"] [--skill <logical-name-or-path>]
-                  [--producer <spec>] [--reviewer <spec>]
+                  [--producer <spec>] [--reviewer <spec>] [--base <commit>]
                   [--skip-review --reason "<user's explicit opt-out>"] [--dry-run]
 cross-agent next --run <id> --stream
 ```
 
 Pass `--adjudication orch` unless the user delegated adjudication for this run,
 then `auto`; omitting it inherits the configuration's value. `--dry-run` previews prompts and commands.
+`--base` makes a committed ancestor of HEAD the run baseline instead of the
+current tree; use it only for a replacement run after delivered, committed Steps.
 For discussion before production, start with `--first explore` and
 follow [expert exploration](references/expert-exploration.md).
 

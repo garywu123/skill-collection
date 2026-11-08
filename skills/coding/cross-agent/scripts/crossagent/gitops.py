@@ -73,6 +73,17 @@ def snapshot(cwd: Path, index_file: Path) -> str:
     return git(["write-tree"], cwd, env=env).stdout.strip()
 
 
+def ancestor_commit(cwd: Path, rev: str) -> str:
+    """Resolve rev to a commit that HEAD contains, for a run baseline."""
+    found = git(["rev-parse", "--verify", "-q", f"{rev}^{{commit}}"], cwd, check=False)
+    if found.returncode != 0:
+        raise UsageError(f"--base {rev} is not a commit in this repository")
+    commit = found.stdout.strip()
+    if git(["merge-base", "--is-ancestor", commit, "HEAD"], cwd, check=False).returncode != 0:
+        raise UsageError(f"--base {rev} is not an ancestor of HEAD")
+    return commit
+
+
 def diff(cwd: Path, before: str, after: str) -> str:
     if before == after:
         return ""

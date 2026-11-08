@@ -74,7 +74,7 @@ class StepFailed(Exception):
 
 
 def start(project_root: Path, *, stage, artifact, first, request, producer, reviewer, dry_run, item=None,
-          skill=None, skip_review=False, reason=None, adjudication=None) -> dict:
+          skill=None, skip_review=False, reason=None, adjudication=None, base=None) -> dict:
     project_root = project_root.resolve()
     gitops.require_work_tree(project_root)
     config = cfg.load_config(project_root)
@@ -91,6 +91,9 @@ def start(project_root: Path, *, stage, artifact, first, request, producer, revi
         raise UsageError("--skip-review requires --first produce and --reason citing the user's opt-out")
     if adjudication is not None and adjudication not in cfg.ADJUDICATION_MODES:
         raise UsageError(f"--adjudication must be one of {', '.join(cfg.ADJUDICATION_MODES)}")
+    base_commit = gitops.ancestor_commit(project_root, base) if base else None
+    if base_commit and first == "explore":
+        raise UsageError("--base applies to production and review runs, not exploration")
     settings = cfg.run_settings(config, stage, skill)
     if adjudication is not None:
         settings["adjudication"] = adjudication
@@ -155,6 +158,8 @@ def start(project_root: Path, *, stage, artifact, first, request, producer, revi
         "segment_skips": [],
         "checks": [],
         "trees": {"baseline": None, "last_review": None, "finalizing": None},
+        # A committed base replaces the current tree as baseline for a replacement run.
+        "base_commit": base_commit,
         "finalization": None,
         "final_status": None,
         "error": None,
@@ -177,7 +182,10 @@ def start(project_root: Path, *, stage, artifact, first, request, producer, revi
     gitops.ensure_excluded(project_root)
     _run_dir(state).mkdir(parents=True)
     try:
+        # The snapshot also seeds the private index, so it runs even when a base replaces it.
         state["trees"]["baseline"] = gitops.snapshot(project_root, _index(state))
+        if base_commit:
+            state["trees"]["baseline"] = gitops.git(["rev-parse", f"{base_commit}^{{tree}}"], project_root).stdout.strip()
     except GitError as exc:
         shutil.rmtree(_run_dir(state), ignore_errors=True)
         raise UsageError(f"Cannot snapshot the work tree: {exc}") from exc
@@ -692,6 +700,8 @@ def _review_step(state: dict, progress=None) -> dict:
     # The final review always reads the whole run; segment reviews never move last_review.
     label = ("Changes since the run baseline" if state["trees"]["last_review"] is None
              and state.get("segment_reviews_done", 0) else "Changes since the previous review")
+    if state["trees"]["last_review"] is None and state.get("base_commit"):
+        label = f"Changes since base commit {state['base_commit'][:12]}"
     attempt = number - state.get("segment_reviews_done", 0)
     data, before = _run_reviewer(state, number, _review_base(state), to_check, progress,
                                  attempt=attempt, diff_label=label)
