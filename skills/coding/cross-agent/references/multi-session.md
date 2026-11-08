@@ -97,17 +97,18 @@ is refused once the Producer returns `done` and while a review runs.
    run the checks and send the short result and tested revision by `note`; the
    Producer records the one-line result in the Plan, with no log path, then
    finishes.
-5. A review repair returns finding outcomes, never a checkpoint: neither the
-   guidance nor a `note` may ask the repair Producer to stop at one, or the run
-   fails. Name the checks the repair affects in the accepted finding's
-   guidance. After the run passes, rerun the affected
+5. A review repair reports finding outcomes only with `done`; a checkpoint
+   during a repair carries none, so do not use one to hand over evidence. Name
+   the checks the repair affects in the accepted finding's guidance. After the
+   run passes, rerun the affected
    Orch-run checks on the final tree and record them in the finalization edit;
    a failure there stops the item.
 
 ## Checkpoint Budget
 
 One run allows at most eight Producer checkpoints, shared by Steps and evidence
-handoffs; a context handoff does not refill them. Before Delivery check that
+handoffs; a context handoff does not refill them. Each Delivery Producer prompt
+states how many remain. Before Delivery check that
 the Plan fits, regroup checkpoints within its verification constraints if not,
 and otherwise ask the user. Do not split one Plan's Delivery into several runs
 by choice: a new run resets the baseline and review budgets.
@@ -118,8 +119,11 @@ checkpoints and repairs.
 
 - Settings are fixed when a run starts; a configuration change applies to new
   runs only.
-- An invalid Producer result fails the run, and `retry-producer` refuses it.
-  With the user's go-ahead, commit the work so far, close the run with
+- An invalid checkpoint (a ninth one, outcomes in it, an empty handoff) fails
+  the run with `automatic_recovery_available`: call `next` once and the same
+  Producer session corrects it, keeping its edits and the run.
+- Any other invalid Producer result fails the run, and `retry-producer`
+  refuses it. With the user's go-ahead, commit the work so far, close the run with
   `--abandon`, and start a replacement `feature-delivery` run with
   `--first review --base <commit before the first Step>`, so its review diff
   covers every delivered Step; `start` refuses a base that is not an ancestor

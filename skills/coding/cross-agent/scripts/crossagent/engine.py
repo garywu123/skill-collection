@@ -586,11 +586,21 @@ def _producer_step(state: dict, progress=None) -> dict:
                          "and remaining_work; every other result returns both lists empty")
     if status == "checkpoint":
         checkpoints = state.setdefault("producer_checkpoints", [])
-        if (state["stage"] not in ("feature-delivery", "general") or not data["summary"].strip()
-                or data["questions"] or data["blocker"] is not None or data["outcomes"]
-                or len(checkpoints) >= MAX_PRODUCER_CHECKPOINTS):
-            raise StepFailed("Invalid Producer checkpoint: use a nonempty handoff, no questions/blocker/outcomes, "
-                             "and at most eight checkpoints in an execution run")
+        if state["stage"] not in ("feature-delivery", "general"):
+            raise StepFailed("Invalid Producer checkpoint: only an execution run may checkpoint")
+        # A misplaced checkpoint leaves valid edits behind: correct it in the same session, once automatically.
+        correction = None
+        if len(checkpoints) >= MAX_PRODUCER_CHECKPOINTS:
+            correction = (f"Invalid Producer checkpoint: this run has used all {MAX_PRODUCER_CHECKPOINTS} "
+                          "checkpoints; continue the remaining authorized work in this call and return done")
+        elif data["outcomes"]:
+            correction = ("Invalid Producer checkpoint: finding outcomes go only with done; return the checkpoint "
+                          "without outcomes, or finish the repair and return done with them")
+        elif not data["summary"].strip() or data["questions"] or data["blocker"] is not None:
+            correction = ("Invalid Producer checkpoint: use a nonempty handoff with no questions or blocker; "
+                          "return needs-user-decision or blocked for those")
+        if correction:
+            raise StepFailed(correction, role="producer", execution=True, retryable=True)
         tree = gitops.snapshot(root, _index(state))
         checkpoint = {"at": store.now(), "summary": data["summary"].strip(), "tree": tree}
         if reviewed_checkpoint:
@@ -1131,6 +1141,13 @@ def _producer_prompt(state: dict, summary: str | None) -> str:
     if note_state:
         prompt += ("\n\nOrchestrator note (evidence it ran outside your sandbox, or environment guidance, for tree "
                    f"{note_state['tree']}; it applies while those files are unchanged):\n" + note_state["text"])
+    if not repair and (state["stage"] == "feature-delivery" or checkpoints):
+        left = MAX_PRODUCER_CHECKPOINTS - len(checkpoints)
+        prompt += (f"\n\nCheckpoints left in this run: {left} of {MAX_PRODUCER_CHECKPOINTS}."
+                   + (" Do not return checkpoint; finish the remaining work and return done." if left <= 0
+                      else " Group the remaining segments so they fit."))
+        if _work_list(state):
+            prompt += " Finding outcomes go only with done; a checkpoint during this repair carries none."
     if state.get("producer_recovery"):
         prompt += "\n\nPrevious Producer call failed: " + state["producer_recovery"] + "\nInspect existing edits and real check results before continuing unfinished work; do not restart completed work."
     return prompt

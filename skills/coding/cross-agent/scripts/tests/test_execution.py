@@ -226,21 +226,48 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual((event["phase"], event["reviews_done"], event["producer_steps"]), ("finalizing", 1, 2))
         self.assertEqual(len(h.calls("reviewer")), 1)
 
-    def test_checkpoint_limit_and_invalid_handoffs_stop_without_review(self):
-        h = Harness(self, {"producer": [produce(status="checkpoint")] * 9})
+    def test_checkpoint_limit_is_corrected_once_in_the_same_session(self):
+        h = Harness(self, {"producer": [produce(status="checkpoint")] * 9 + [produce()],
+                           "reviewer": [review()]}, checkpoint_session="resume")
         run_id = h.start("produce")["run_id"]
         for _ in range(8):
             self.assertEqual(h.next(run_id)["phase"], "produce")
+        self.assertIn("Checkpoints left in this run: 1 of 8", h.calls("producer")[-1]["prompt"])
         self.assertEqual(h.next(run_id)["phase"], "failed")
-        self.assertEqual(h.calls("reviewer"), [])
-        self.assertIn("Only a failed Producer", h.run("retry-producer", "--run", run_id, expect=2)["error"])
+        self.assertIn("Checkpoints left in this run: 0 of 8", h.calls("producer")[-1]["prompt"])
+        self.assertTrue(h.run("status", "--run", run_id)["automatic_recovery_available"])
+        self.assertEqual(h.next(run_id)["phase"], "review")
+        corrected = h.calls("producer")[-1]
+        self.assertIn("used all 8 checkpoints", corrected["prompt"])
+        self.assertEqual(corrected["session_id"], h.calls("producer")[-2]["session_id"])
+        self.assertEqual(len(h.state(run_id)["producer_checkpoints"]), 8)
+        self.assertEqual(h.next(run_id)["final_status"], "independently-passed")
+
+    def test_invalid_checkpoint_handoffs_are_recoverable_not_closed(self):
         for patch in ({"summary": " "}, {"questions": ["Unresolved?"]}, {"blocker": "blocked"},
                       {"outcomes": [{"finding_id": "R1-001", "result": "fixed", "rationale": "premature"}]}):
             with self.subTest(patch=patch):
                 step = produce(status="checkpoint")
                 step["output"].update(patch)
-                h2 = Harness(self, {"producer": [step]})
-                self.assertEqual(h2.next(h2.start("produce")["run_id"])["phase"], "failed")
+                h = Harness(self, {"producer": [step]})
+                run_id = h.start("produce")["run_id"]
+                self.assertEqual(h.next(run_id)["phase"], "failed")
+                self.assertTrue(h.run("status", "--run", run_id)["automatic_recovery_available"])
+                self.assertEqual(h.calls("reviewer"), [])
+
+    def test_repair_checkpoint_with_outcomes_is_corrected_to_done(self):
+        bad = produce(status="checkpoint")
+        bad["output"]["outcomes"] = [{"finding_id": "R1-001", "result": "fixed", "rationale": "repaired"}]
+        h = Harness(self, {"producer": [produce(), bad, produce(outcomes=[("R1-001", "fixed")])],
+                           "reviewer": [review(findings=[finding()]), review(earlier=[("R1-001", "resolved")])]})
+        run_id = h.start("produce")["run_id"]
+        h.next(run_id)
+        h.next(run_id)
+        h.decide(run_id, decision("R1-001", "accepted"))
+        self.assertEqual(h.next(run_id)["phase"], "failed")
+        self.assertEqual(h.next(run_id)["phase"], "review")
+        self.assertIn("finding outcomes go only with done", h.calls("producer")[2]["prompt"])
+        self.assertEqual(h.next(run_id)["final_status"], "independently-passed")
 
     def test_dry_run_shows_the_complete_prompt_for_both_worker_roles(self):
         h = Harness(self, {})
