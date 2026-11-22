@@ -23,7 +23,9 @@
 
 ## Product Constraints
 
-- **<Subject>**: <required property or budget> when <operating conditions>. Source: <user decision or document location>. <Delete this section when no constraint is confirmed.>
+<Group exact rules apart from tolerances. Delete this section when no constraint is confirmed.>
+
+- **<Subject>**: <required property or budget> when <operating conditions>. Source: <user decision or document location>.
 
 ## Open Questions
 

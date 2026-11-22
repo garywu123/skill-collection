@@ -81,12 +81,13 @@ small Feature needs no additional execution table. Reassess a proposed split
 when evidence invalidates its boundaries; update the same Plan within its scope
 and report a product or design conflict instead of silently expanding the Feature.
 
-Within cross-agent, finish one planned segment and its focused checks before
-returning `status: checkpoint` when more authorized work remains. The summary
+Under an orchestrator such as the stage-team Lead, finish one planned segment
+and its focused checks before returning a checkpoint when more authorized work
+remains, as text, not as a report file. The summary
 must state the segment completed, actual acceptance/check evidence, changed
 areas and stable contracts, next unfinished segment, and relevant limitations.
 Use empty questions/outcomes and null blocker. This hands off to the same or a
-new Producer session in the same run, as the run configures; it is not
+new executor session, as the orchestrator decides; it is not
 completion, an independent review pass, or a new revision. Do not checkpoint
 trivial work just to create sessions.
 
@@ -99,8 +100,8 @@ short reason and recoverable source; preserve unique evidence instead of
 repeating the conversation or every earlier result.
 
 Commit only with explicit authorization from the user's request or a project
-rule; this Skill grants none. Within cross-agent, never commit: the
-Orchestrator owns section commits, so record the real checks and next work and
+rule; this Skill grants none. Under an orchestrator, never commit: it
+owns commits, so record the real checks and next work and
 return the checkpoint or result. When directly invoked with authorization,
 commit each finished segment before the next: stage only its own paths,
 preserve unrelated, staged and private files, never amend, push, reset or make
@@ -119,8 +120,8 @@ only then report `done` and update status according to real acceptance results.
 
 ## Delegation
 
-Work serially in the current context by default. Within cross-agent the Producer
-never delegates: it owns every segment. Otherwise delegate only when the
+Work serially in the current context by default. Under an orchestrator, do not
+delegate unless the brief names the executor: it owns every segment. Otherwise delegate only when the
 expected saving clearly exceeds briefing, rereading, review, and integration
 cost, and every condition holds:
 
@@ -160,11 +161,10 @@ is readiness for that gate, not final acceptance. Record your own results, leave
 the gate row `not run`, keep both statuses `in_progress`, and report readiness.
 Set `verified` only after every selected gate has passed against the final
 relevant revision; that write, with the Plan retirement in Delivery Loop step
-6, belongs to the Producer in a later call or to a narrow finalization step the
+6, belongs to the executor in a later call or to a narrow finalization step the
 requester authorizes, never to a read-only Reviewer, and it permits no further
 repair. Orchestrator acceptance of
-an unfinished review, such as cross-agent `completed-by-orchestrator`, is not an
-independent pass. Without a selected gate, the completion path below applies.
+an unfinished review is not an independent pass. Without a selected gate, the completion path below applies.
 
 ## Standalone Validation
 
@@ -225,7 +225,7 @@ decision owner's document.
    or capacity, once after implementation and focused checks pass and before
    `done`; an edit near that code does not trigger it earlier. Run a `stage`
    suite only when a validation Plan requests it. A command that the
-   cross-agent CLI runs as a delivery check is not run again by you. Rerun a
+   orchestrator runs as a delivery check is not run again by you. Rerun a
    broad or gate suite only after a later change to its declared inputs or
    an unresolved failure.
    Classify a failure as product, test, environment, or still unknown before
@@ -233,7 +233,7 @@ decision owner's document.
    When a command fails before executing any test, such as a sandbox, restore
    or test-host startup failure, do not retry variants or diagnose it: report
    it once as an environment limitation and hand execution to whoever can run
-   it (the Orchestrator's checks within cross-agent, otherwise the user). When
+   it (the orchestrator when there is one, otherwise the user). When
    a later run passes and the cause is unidentified, name one unresolved risk
    with the smallest proposed reproduction step; a passing retry never makes
    the failure resolved. A deterministic planned failure still prevents

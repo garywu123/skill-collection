@@ -62,7 +62,9 @@ reconfirming them; with nothing open, say so and proceed.
 
 1. Survey cheaply: read `README`, `AGENTS.md` and the product brief; for long
    documents read headings, then only sections on purpose, scale, constraints
-   and module boundaries. List entry points, module sizes and test layout. Do
+   and module boundaries. When a persona file exists (rules in the
+   `product-brief` Skill's `references/persona.md`), use it as business
+   context and ask only what it does not answer. List entry points, module sizes and test layout. Do
    not read source wholesale.
 2. Tell the user, in a few sentences, what the software is, who consumes its
    output, what "correct enough" means in this kind of product, and which

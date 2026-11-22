@@ -14,6 +14,7 @@ rows count toward delivery.
 |---|---|
 | <Shared contracts every area follows> | `FS-COM` |
 | <First functional area> | `FS-<AAA>` |
+| Quality requirements | `FS-QLT` |
 
 ## FS-COM Shared contracts
 
@@ -28,6 +29,15 @@ the requirements are clear alone.>
 
 - **FS-<AAA>-001 <Short name>.** <One observable behaviour.>
 - **FS-<AAA>-002 <Short name>.** <One observable behaviour.>
+
+## FS-QLT Quality requirements
+
+<Business bounds and budgets the user or an authoritative source set. Exact
+rules first, then tolerances with units, then scale, input ranges,
+compatibility, and budgets. Delete when none is confirmed.>
+
+- **FS-QLT-001 <Subject>.** <Required property or budget> when <operating
+  conditions>. Source: <user decision or document location>.
 
 ## Exclusions and unresolved decisions
 

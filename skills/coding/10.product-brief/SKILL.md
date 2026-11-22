@@ -14,22 +14,35 @@ direction.
 
 Infer the intent from the request once the Skill has been invoked.
 
-- `explore`: Discuss purpose, users, core flows, and MVP scope in chat. Ask one
-  to three high-value questions per round and briefly summarize the current
-  understanding. Do not create or update a file.
+- `explore`: Discuss purpose, users, core flows, MVP scope, and business
+  bounds in chat. Ask one to three high-value questions per round, up to five
+  in a bounds round, and briefly summarize the current understanding. Do not
+  create or update a file.
 - `write`: Create, finalize, or update the brief when the user clearly requests
   it. Ask first only when a missing answer would materially change product
-  direction; otherwise state a small assumption and write. Before writing a
+  direction; otherwise state a small assumption and write. Never assume a
+  business bound: ask it, or record it as an open question. Before writing a
   change to purpose, users, core flows, or boundary, read the changed meaning
   back to the user in a few sentences and wait for confirmation.
 
 - `review`: Check an existing or draft brief against the user's authorized
   discovery evidence and the rules below. Report findings with locations and
   the evidence for each; do not edit any file or run the write procedure.
+  When a persona file exists, also run its persona pass and report those
+  questions apart from the findings.
 
 Interview from concrete tasks: ask the user to walk through one real task -
 who starts it, with what input, what they do, and what result they need -
-rather than asking for abstract goals. Ask only the questions whose answers
+rather than asking for abstract goals. Go from business to bounds: why the
+product exists and what users do today, who uses it and who or what consumes
+its output, one real task per core flow, MVP scope, then business bounds.
+Once flows are confirmed, derive the roles and write the
+[persona set](references/persona.md) with the user, and walk each role's day to find questions the flows missed; save the file only
+when the user asks.
+Once flows and scope are confirmed, and before the first `write`, run the
+procedure in [business bounds](references/business-bounds.md) over those
+flows, until its coverage check passes: accuracy, exactness, input ranges and scale are business decisions that
+later decide code complexity. Ask only the questions whose answers
 would change direction; infer routine detail and state it as an assumption.
 The brief is a short synthesis of the answers, not the question-and-answer
 record.
@@ -94,10 +107,12 @@ Include only:
 - confirmed product-level constraints; and
 - open questions that could change product direction.
 
-A product-level constraint is a memory, latency, capacity, availability, or
-similar limit that the user or an authoritative source has set for the product.
-Write each as subject, operating conditions, required property or budget, and
-source. This brief owns such constraints when no Functional Specification
+A product-level constraint is a business bound or budget that the user or an
+authoritative source has set for the product: real consumers, fidelity, exact
+values and tolerances, scale, input ranges and trust boundary, failure
+consequence, persistence and compatibility, or a memory, latency, capacity, or
+availability budget. Write each as subject, operating conditions, required
+property or budget, and source, and list exact rules apart from tolerances. This brief owns such constraints when no Functional Specification
 exists; when one exists, report them for `functional-spec` instead. Never set a
 number on the user's behalf: an unset budget is an open question.
 

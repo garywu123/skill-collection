@@ -9,7 +9,7 @@ commit prohibition in `agents.template.md` when inserting the rules below.
 
 ## Rules to Insert
 
-- For user-authorized planned Feature work, use `cross-agent` to coordinate
+- For user-authorized planned Feature work, use `stage-team` to coordinate
   `feature-plan` and `feature-delivery`. Planning requires independent review
   before dependent implementation; a planning-only request stops after planning.
   Small unrelated edits follow the project's ordinary workflow.
@@ -17,7 +17,7 @@ commit prohibition in `agents.template.md` when inserting the rules below.
   using `Step 10`, `Step 20`, and so on. Follow the Plan's prerequisites and
   finish with whole-Feature integration and regression checks. Individual TDD
   iterations are not separate Steps.
-- The Producer follows incremental TDD in `feature-delivery`, using the smallest
+- The executor follows incremental TDD in `feature-delivery`, using the smallest
   adequate behavior checks; trivial scaffolding uses an appropriate build or
   inspectable check rather than artificial tests. The independent read-only
   Reviewer judges acceptance, test adequacy, meaningful coverage gaps, test
@@ -31,8 +31,8 @@ commit prohibition in `agents.template.md` when inserting the rules below.
 - This project authorizes task-scoped branch creation/switching and local
   commits for the user-authorized work above. Preserve unrelated changes;
   report mixed changes or a switch conflict instead of stashing or discarding
-  them. In cross-agent, only the Orchestrator commits while workers are stopped,
-  using the owning Skill's path-scoped section-commit procedure. Direct
+  them. Under stage-team, only the Lead commits, after workers are stopped, using
+  the owning Skill's path-scoped segment-commit procedure. Direct
   authorized Delivery follows its own segment-commit procedure.
 - Commit each completed delivery Step before dependent work. Use
   `<kind>-step-<number>: <id-or-topic> <actual outcome>`, for example
@@ -50,7 +50,7 @@ commit prohibition in `agents.template.md` when inserting the rules below.
 ## Ownership
 
 Keep only these selected project rules in `AGENTS.md`. Model/provider/effort,
-CLI paths, and runtime settings belong to `.cross-agent/config.toml`; actual
+CLI paths, and runtime settings belong to `.stage-team/config.yaml`; actual
 steps, results, and current position belong to the Feature Plan. Detailed
 execution, review, context handoff, and commit mechanics stay in their owning
 Skills. Link only project documents that actually exist.

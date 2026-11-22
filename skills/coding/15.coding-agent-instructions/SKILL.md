@@ -85,7 +85,8 @@ Selection approves the profile's branch/local-commit policy for subsequently
 authorized work, not implementation scope, push, merge, or history rewriting.
 Reconcile its commit authorization with the template's default boundary rather
 than keeping both. Without selection, omit it and preserve existing policy.
-Keep model/effort and runtime parameters in cross-agent configuration; keep
+Keep model/effort and runtime parameters in the orchestrator's configuration,
+such as `.stage-team/config.yaml`; keep
 step acceptance/results in the Plan and procedures in their owning Skills.
 At 80 source lines, review duplicated explanations, nonexistent routes, empty
 sections, and rules better owned by a linked document or nested `AGENTS.md`.

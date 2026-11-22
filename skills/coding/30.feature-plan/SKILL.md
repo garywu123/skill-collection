@@ -154,6 +154,15 @@ business rule or resource budget needs a decision by its owning source: record
 it as a blocker or open question instead of inventing a threshold. Report a
 reusable testing rule for `testing-strategy`.
 
+Record in `**Non-goals and precision:**` what this Feature deliberately does not
+handle and the precision, range and scale it is built for, each with its
+source. This line settles later disputes: a reviewer finding about a listed
+non-goal is answered by citing it, not by new work; changing it needs the
+user. When the project has a persona file (rules in the `product-brief`
+Skill's `references/persona.md`), run its persona pass
+over the scenarios and non-goals before finishing, and ask the user the
+material questions.
+
 Enforce each admission rule in its canonical owner where input enters and route
 every relevant entry through it; downstream code trusts admitted values.
 Additional validation requires a named distinct trust boundary or invariant.
@@ -215,9 +224,9 @@ Default to one serial segment. For substantial work, replace the implementation
 list with a compact table: segment ID such as `Step 10`, outcome, owned areas, prerequisites and
 shared contracts, applicable constraints, focused checks, and handoff with the
 remaining integration. Place boundaries where a behavior is verifiable and the
-work fits the executor's context and time allowance; with cross-agent, size each
-segment for the configured worker timeout (default 30 minutes), leaving time for
-verification and a checkpoint. This is an estimate; long commands may still time
+work fits the executor's context and time allowance; under an orchestrator such
+as stage-team, size each segment for the configured worker time limit (default
+30 minutes), leaving time for verification and a checkpoint. This is an estimate; long commands may still time
 out. Group by verifiable behavior and actual dependencies, not speculative class
 inventories. A segment boundary is also a recovery point that an executor
 authorized to commit can commit on its own; the Plan itself authorizes no

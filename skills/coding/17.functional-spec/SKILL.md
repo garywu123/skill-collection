@@ -34,6 +34,10 @@ or revise the brief here.
 - `review`: Check an existing specification against the Product Brief, the
   user's authorized discovery evidence, and the rules here. Report findings
   with locations; do not edit any file or run the write procedure.
+  When the project has a persona file (rules in the `product-brief` Skill's
+  `references/persona.md`), also run its persona pass on the quality
+  requirements (`FS-QLT`) and report those
+  questions apart from the findings.
 
 ## Evidence
 
@@ -91,9 +95,12 @@ Include only:
 - one numbered requirement per observable behaviour, stated as what must be
   true, its boundary, and the evidence that would show it, with any story,
   diagram, or example that explains it;
-- confirmed product-level quality requirements, such as a memory, latency, or
-  capacity budget, stated with subject, operating conditions, required
-  property or budget, and source; and
+- confirmed product-level quality requirements in area `FS-QLT`: real
+  consumers, fidelity, exact values apart from tolerances with units, scale as
+  a maximum to admit or a minimum to support, input ranges and where abnormal
+  input is rejected, failure consequence, persistence and compatibility, and
+  memory, latency, or capacity budgets, each stated with subject, operating
+  conditions, required property or budget, and source; and
 - exclusions and unresolved decisions that block a requirement from being
   written, including any budget no owner has set.
 
@@ -121,6 +128,11 @@ is `verified`.
    Map would suffice.
 3. Group observable behaviour into functional areas. Write each requirement
    once, in the area that owns it, without repeating brief prose.
+   When a requirement computes, shows, admits, or stores a quantity whose
+   bound no source records (tolerance, exactness, range, maximum, or what
+   happens to old data), ask the user with a concrete scenario and a
+   recommended answer, or list it under unresolved decisions. Never write a
+   bound the user did not set.
 4. For `write`, write or revise the document, then run the consistency check.
    For `review`, report findings and stop.
 

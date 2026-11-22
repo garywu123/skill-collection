@@ -1,0 +1,28 @@
+schema_version: 1
+visibility: window            # window | log
+log_dir: .stage-team/logs
+status_path: STATUS.md        # the project status index the Lead maintains
+persona_path: docs/persona.md # optional; from the user's description of their users
+
+roles:                        # Claude subagents; brief = identity + background
+  architect:  { model: opus,   brief: "solution architect for this product" }
+  analyst:    { model: opus,   brief: "data analysis architect: hypotheses, method, verdicts" }
+  programmer: { model: sonnet, brief: "implements and tests to the plan" }
+
+executors:                    # "self" = the role delegate does the work
+  codex-high:  { provider: codex,  model: gpt-6-astra, effort: high }
+  codex-xhigh: { provider: codex,  model: gpt-6-astra, effort: xhigh }
+  sonnet:      { provider: claude, model: sonnet }   # nested subagent, no CLI
+
+lenses:
+  business:    { executor: codex-xhigh }   # one session plays every role in persona_path
+  engineering: { executor: codex-high }    # technical + tests/corner cases + clarity
+
+stages:                       # skill = logical lifecycle Skill name
+  product-brief:       { skill: product-brief,       role: architect,  executor: self, review_lenses: [business] }
+  functional-spec:     { skill: functional-spec,     role: architect,  executor: self, review_lenses: [business] }
+  architecture-design: { skill: architecture-design, role: architect,  executor: self, review_lenses: [business, engineering] }
+  feature-map:         { skill: feature-map,         role: architect,  executor: self, review_lenses: [business] }
+  feature-plan:        { skill: feature-plan,        role: architect,  executor: self, review_lenses: [business, engineering] }
+  feature-delivery:    { skill: feature-delivery,    role: programmer, executor: self, review_lenses: [engineering] }
+  general:             { role: analyst, executor: self, review_lenses: [] }   # brief may override

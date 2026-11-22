@@ -23,6 +23,10 @@ Infer the intent from the request once the Skill has been invoked.
 - `review`: check an existing design against its sources and the criteria
   below. Report findings with locations and the owner that must decide each
   one. Do not edit any file or run the write procedure.
+  When the project has a persona file (rules in the `product-brief` Skill's
+  `references/persona.md`), also run its persona pass, limited to
+  consequences the persona feels: failure, upgrade, data loss and report those
+  questions apart from the findings.
 
 ## Output
 

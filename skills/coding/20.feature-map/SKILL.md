@@ -160,7 +160,10 @@ pending migration.
    described above when the required Functional Specification is absent.
 5. Link the Architecture Design and report any missing shared technical
    decision as described above.
-6. Write or revise the map, then run the consistency check.
+6. Write or revise the map, then run the consistency check. When the project
+   has a persona file (rules in the `product-brief` Skill's
+   `references/persona.md`), run its persona pass for a flow the MVP misses
+   or orders wrongly, and ask the user the material questions.
 
 If one row contains several independently useful outcomes, split it before
 planning; this includes a scoped replanning request from `feature-plan` or an
