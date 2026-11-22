@@ -31,8 +31,9 @@ stdin...` and waits forever, with no window and no output.
 | Script | Does |
 |---|---|
 | `Start-Worker.ps1` | Writes the run record `%LOCALAPPDATA%\stage-team\runs\<name>.json`, starts `Invoke-WorkerRun.ps1` in a window titled `stage-team: <name>` (or hidden with `-Visibility log`), waits `-StartCheckSeconds` (45) and prints the state. Refuses a name that is still running |
-| `Invoke-WorkerRun.ps1` | Runs `codex exec ... < NUL` through a `.cmd` file, shows output in the window and appends it to `<name>.log` (UTF-8); at exit writes `exit_code`, `session_id` and `done` or `failed` (exit 0 and a non-empty `-o` file is `done`) |
-| `Get-WorkerStatus.ps1` | Lists every run, or `-Name <name>`: `running`, `stalled` (waits on stdin, no log after 1 min, or log idle over `-StallMinutes`, 5), `overdue` (past `timeout_minutes`), `done`, `failed` (process gone without a final state) |
+| `Invoke-WorkerRun.ps1` | Runs `codex exec ... < NUL` through a `.cmd` file, shows output in the window and appends it to `<name>.log` (UTF-8); at exit writes `exit_code`, `session_id` and the state: `done` (exit 0, non-empty `-o` file matching `-RequirePattern`, default `result state`), `invalid` (exit 0 but no match), `failed` otherwise |
+| `Get-WorkerStatus.ps1` | Lists every run, or `-Name <name>`: `running`, `stalled` (waits on stdin, no log after 1 min, or log idle over `-StallMinutes`, 5), `overdue` (past `timeout_minutes`), `done`, `invalid`, `stopped`, `failed` (runner gone without a final state). The runner counts as alive only when its PID still has the recorded start time |
+| `Stop-Worker.ps1` | `-Name <name>`: stops the runner's whole process tree (deepest first, then the runner), only when the PID still has the recorded start time, and marks the run `stopped` |
 
 Rules:
 
@@ -44,12 +45,10 @@ Rules:
 - The `-o` file is `<LogDir>/<name>.out.md`; the record keeps `pid` for
   closing.
 
-On timeout, failure, or cancel, close by PID (the runner and its children):
-
-```powershell
-Get-CimInstance Win32_Process -Filter "ParentProcessId=<pid>" | ForEach-Object { Stop-Process -Id $_.ProcessId -Confirm:$false }
-Stop-Process -Id <pid> -Confirm:$false
-```
+On timeout, `invalid`, failure, or cancel, close the run with
+`& <skill>/scripts/Stop-Worker.ps1 -Name <name>` and report what it stopped.
+An `invalid` run is a malformed result, not an execution failure: report it,
+do not retry it silently.
 
 Do not use `wt` for workers: its PID is the terminal's, not the worker's.
 

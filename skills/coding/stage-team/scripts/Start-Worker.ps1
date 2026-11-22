@@ -24,7 +24,9 @@ param(
     [ValidateSet('window', 'log')] [string] $Visibility = 'window',
     [string] $LogDir = (Join-Path $WorkDir '.stage-team\logs'),
     [int] $TimeoutMinutes = 30,
-    [int] $StartCheckSeconds = 45
+    [int] $StartCheckSeconds = 45,
+    # A done run's -o file must match this (case-insensitive regex), else the run is invalid.
+    [string] $RequirePattern = 'result state'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,7 +35,10 @@ New-Item -ItemType Directory -Force $registry, $LogDir | Out-Null
 $runFile = Join-Path $registry "$Name.json"
 if (Test-Path $runFile) {
     $old = Get-Content $runFile -Raw | ConvertFrom-Json
-    if ($old.state -eq 'running' -and (Get-Process -Id $old.pid -ErrorAction SilentlyContinue)) {
+    $oldProc = if ($old.pid) { Get-Process -Id $old.pid -ErrorAction SilentlyContinue }
+    $oldAlive = $oldProc -and $old.pid_started_utc -and
+        ($oldProc.StartTime.ToUniversalTime().ToString('o') -eq $old.pid_started_utc)
+    if ($old.state -eq 'running' -and $oldAlive) {
         throw "Run '$Name' is still running (PID $($old.pid)). Stop it or choose another name."
     }
 }
@@ -51,7 +56,8 @@ Remove-Item $out, $log -ErrorAction SilentlyContinue
 $run = [ordered]@{
     name = $Name; tool = 'codex'; model = $Model; effort = $Effort; sandbox = $Sandbox
     workdir = $WorkDir; prompt_file = $PromptFile; args = $codexArgs
-    log = $log; out = $out; pid = $null; state = 'starting'; exit_code = $null
+    log = $log; out = $out; pid = $null; pid_started_utc = $null; state = 'starting'; exit_code = $null
+    require_pattern = $RequirePattern
     started_utc = (Get-Date).ToUniversalTime().ToString('o'); finished_utc = $null
     timeout_minutes = $TimeoutMinutes; session_id = $null
 }
@@ -63,7 +69,8 @@ $startArgs = @{ FilePath = 'powershell.exe'; ArgumentList = $psArgs; PassThru = 
 if ($Visibility -eq 'log') { $startArgs.WindowStyle = 'Hidden' }
 $p = Start-Process @startArgs
 
-$run.pid = $p.Id; $run.state = 'running'
+# PID plus process start time identify the runner, so a reused PID is never taken for it.
+$run.pid = $p.Id; $run.pid_started_utc = $p.StartTime.ToUniversalTime().ToString('o'); $run.state = 'running'
 $run | ConvertTo-Json | Set-Content $runFile -Encoding UTF8
 
 # Start check: the run must produce output and must not wait on stdin.

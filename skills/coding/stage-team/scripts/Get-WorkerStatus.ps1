@@ -4,9 +4,11 @@ Lists registered CLI workers and their real state.
 
 .DESCRIPTION
 Reads $env:LOCALAPPDATA\stage-team\runs\*.json. For a run marked running it
-checks the process and the log: a dead process is failed; a log that waits on
-stdin, or has not grown for -StallMinutes, is stalled; a run past its timeout
-is overdue. Stalled and overdue runs need the Lead's action.
+checks the process (PID and start time) and the log: a dead process is failed;
+a log that waits on stdin, or has not grown for -StallMinutes, is stalled; a
+run past its timeout is overdue. Final states: done, failed, invalid (exit 0
+but the answer lacks the required pattern), stopped (Stop-Worker.ps1). Stalled,
+overdue and invalid runs need the Lead's action.
 
 .EXAMPLE
 .\Get-WorkerStatus.ps1            # every run
@@ -27,7 +29,10 @@ Get-ChildItem (Join-Path $registry "$Name.json") -ErrorAction SilentlyContinue |
     $started = [datetime]::Parse($run.started_utc).ToUniversalTime()
     $minutes = [int]($now - $started).TotalMinutes
     if ($state -eq 'running') {
-        $alive = $run.pid -and (Get-Process -Id $run.pid -ErrorAction SilentlyContinue)
+        $proc = if ($run.pid) { Get-Process -Id $run.pid -ErrorAction SilentlyContinue }
+        # Same PID with another start time is a reused PID: the runner is gone.
+        $alive = $proc -and $run.pid_started_utc -and
+            ($proc.StartTime.ToUniversalTime().ToString('o') -eq $run.pid_started_utc)
         $waitsOnStdin = (Test-Path $run.log) -and (Select-String -Path $run.log -SimpleMatch 'Reading additional input from stdin' -Quiet) -and $logAge -gt 30
         if (-not $alive) { $state = 'failed' }
         elseif ($waitsOnStdin) { $state = 'stalled' }

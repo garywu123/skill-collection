@@ -181,7 +181,13 @@ Map nor future Roadmap row and every retired or missing ID still cited. An ID
 assigned only to the Roadmap is not delivered. Keep feature outcomes and
 dependencies only here, architecture only in the Architecture Design, product
 meaning only in the brief, and requirements only in the specification. Fix
-stale IDs, names, paths, and design links in maps. Copy
+stale IDs, names, paths, and design links in maps. For each row about to be
+planned, check that the design sections it cites are complete enough to build
+from: every table or message it creates has physical types and nullability,
+every value the row copies or maps has a rule for NULL and unexpected values,
+and every worked example names its inputs. Report each gap as an open design
+question with an example (a reset row whose `reset_type` is NULL: copy, drop
+or fail?) instead of leaving it to the Plan. Copy
 a matching Feature Plan's explicit status to the Map row only when that Plan's
 recorded results and blockers still support the current sources; otherwise
 report the conflict. Never infer delivery progress from code or repository

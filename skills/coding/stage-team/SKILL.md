@@ -1,6 +1,6 @@
 ---
 name: stage-team
-description: "Act as the Lead of a small delegated team: keep the user conversation and project status, hand bounded work (a plan, a design, an analysis notebook, code) to a role subagent or CLI worker, and get optional independent reviews from other models, including a business review played as the project's domain user. Use when the user asks to delegate, to run a stage with a team, to have Codex or another model execute or review, or to hand off to a fresh session through STATUS.md. Do not use for a small edit or one-pass review the Lead can do directly."
+description: "Act as the Lead of a small delegated team: keep the user conversation and project status, hand bounded work (a plan, a design, an analysis notebook, code) to a role subagent, a stage session or a CLI worker, and get optional independent reviews from other models, including a business review played as the project's domain user. Use when the user asks to delegate, to run a stage with a team, to have Codex or another model execute or review, or to hand off to a fresh session through STATUS.md. Do not use for a small edit or one-pass review the Lead can do directly."
 ---
 
 # Stage Team
@@ -22,7 +22,7 @@ rounds of execution. Do not open a delegate for every user message.
 | Role | Who | Does |
 |---|---|---|
 | Lead | this session | brief, decisions, adjudication, STATUS.md |
-| Role delegate | Claude subagent (Agent tool), model from config | owns the thinking for one stage: design, hypotheses, acceptance; may do the work itself (`executor: self`) |
+| Role delegate | Claude subagent (Agent tool), or a stage session when config says `delegation: session`; model from config | owns the thinking for one stage: design, hypotheses, acceptance; may do the work itself (`executor: self`) |
 | Executor | the role delegate, a nested Claude subagent it starts, or a CLI worker (`codex exec`) | writes and runs the artifact |
 | Reviewer (lens) | fresh session, read-only: nested subagent or CLI worker | `business` (plays every role in the persona file in turn) or `engineering` (technical, tests and corner cases, clarity) |
 
@@ -43,9 +43,10 @@ STATUS.md. Artifacts named in the brief (notebook, plan, code) stay writable.
    edit to reviewed content voids that acceptance.
 2. **Authorization does not grow through delegation.** A delegate never widens
    scope, adds requirements, or changes an authoritative input to pass a check.
-3. **Bounded retries.** At most 2 revision rounds per lens and a time limit per
-   worker (default 30 min). Before any retry, inspect the partial work. Stop
-   orphaned workers before ending the stage.
+3. **Bounded retries.** At most `limits.max_reviews` reviews per lens and stage
+   (default 3: the first review and up to 2 re-reviews) and
+   `limits.worker_timeout_minutes` per worker (default 30). Before any retry,
+   inspect the partial work. Stop orphaned workers before ending the stage.
 4. **Persona output is questions, not requirements.** The business lens returns
    candidate questions and risks; material ones go to the user. Ordinary
    implementation judgment is not escalated. The persona file follows the
@@ -56,8 +57,10 @@ STATUS.md. Artifacts named in the brief (notebook, plan, code) stay writable.
    started with `scripts/Start-Worker.ps1`, never by a direct or background
    `codex exec` (an open stdin makes Codex wait silently). Its start check must
    say `running` or `done`; anything else goes to the user at once.
-   `scripts/Get-WorkerStatus.ps1` is the only progress source. Close workers by
-   the PID in the run record when the stage ends, fails, or is cancelled. The
+   `scripts/Get-WorkerStatus.ps1` is the only progress source. An `invalid` run
+   (exit 0 but a malformed answer) is reported, not retried silently. Close
+   workers with `scripts/Stop-Worker.ps1` (whole process tree, PID checked
+   against its start time) when the stage ends, fails, or is cancelled. The
    report lists what was closed.
 6. **Results have a state:** `done-reviewed`, `done-unreviewed` (with who waived
    review and their words), `incomplete`, or `failed`. Analysis conclusions are
@@ -92,6 +95,48 @@ STATUS.md. Artifacts named in the brief (notebook, plan, code) stay writable.
    no worker the stage started is still running, update STATUS.md, then tell the user the outcome and any questions in
    their language.
 
+## Stage Sessions
+
+With `delegation: session`, each stage of a long delivery (for example a
+Feature's plan, then its delivery) runs in its own session instead of a role
+subagent, so the Lead's context stays small and the user can open and steer
+the stage directly.
+
+- **Start.** The Lead starts the stage session with the host's session tool
+  (or asks the user to open one when the host has none): fresh context, the
+  shared checkout (no worktree), the stage role's model, and a brief from
+  [assets/stage-session.template.md](assets/stage-session.template.md). One
+  stage session runs at a time; the Lead does not touch the checkout while it
+  runs. The handoff is files and git only, so any host that can start a
+  session or a CLI can be the Lead.
+- **Work.** The stage session does the work itself (no role subagent), starts
+  the stage's reviewers through the scripts, answers each finding, commits
+  when the project authorizes it, and updates the delivery status the project
+  keeps (for example its Feature Map row).
+- **Claim.** The stage session writes the claim file (`claim_path`): item,
+  stage, branch, base SHA, session, start time, last checkpoint, worker run
+  names. A stage session that ends a turn while the claim still names it is
+  still running (it may wait on a reviewer): the Lead waits for its report and
+  starts nothing else. A claim whose session has ended belongs to an
+  interrupted run: stop its workers with `Stop-Worker.ps1`, then recover from
+  the claim, the plan, git history and the dirty diff.
+- **Questions.** A question the sources do not answer is written in the plan;
+  the stage session first finishes every step that does not depend on it,
+  then returns. The item is blocked only when no such step is left.
+- **Report.** A small structured return; details stay in the plan and git,
+  which survive the session and travel to other machines (`.stage-team/` may
+  be excluded from git):
+
+  ```yaml
+  item: F30
+  stage: delivery
+  result: verified        # blocked | failed | incomplete
+  reviewed_sha: <sha>
+  reviews: {plan: 1, delivery: 3}
+  next: none              # or the decision or gate that waits
+  evidence: <plan path or commit>
+  ```
+
 ## STATUS.md
 
 A navigation and recovery index, subordinate to plans and decision documents.
@@ -116,5 +161,6 @@ their progress shows in the host app.
 
 ## Stop
 
-Stop after step 8. Do not start the next stage without the user's go-ahead,
-unless the user authorized a sequence.
+Stop after step 8 (with stage sessions: after checking the stage session's
+report). Do not start the next stage without the user's go-ahead, unless the
+user authorized a sequence.

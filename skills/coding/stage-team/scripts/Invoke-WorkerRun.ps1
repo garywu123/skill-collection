@@ -31,6 +31,15 @@ $sid = Select-String -Path $run.log -Pattern 'session id:\s*(\S+)' -ErrorAction 
 if ($sid) { $run.session_id = $sid.Matches[0].Groups[1].Value }
 $hasOut = (Test-Path $run.out) -and ((Get-Item $run.out).Length -gt 0)
 $run.exit_code = $code
-$run.state = if ($code -eq 0 -and $hasOut) { 'done' } else { 'failed' }
+if ($run.state -eq 'stopped') {
+    # Stop-Worker.ps1 already closed this run; keep its state.
+} elseif ($code -ne 0 -or -not $hasOut) {
+    $run.state = 'failed'
+} elseif ($run.require_pattern -and -not (Select-String -Path $run.out -Pattern $run.require_pattern -Quiet)) {
+    # Exit 0 with an answer that lacks the required report shape is not a result.
+    $run.state = 'invalid'
+} else {
+    $run.state = 'done'
+}
 $run.finished_utc = (Get-Date).ToUniversalTime().ToString('o')
 $run | ConvertTo-Json | Set-Content $RunFile -Encoding UTF8
