@@ -6,7 +6,7 @@
 .DESCRIPTION
     Inside a Git work tree, scans the files below -Path that Git lists as
     tracked or untracked and not ignored. Outside Git, walks every file below
-    -Path, skipping node_modules, bin, obj, and .git.
+    -Path, skipping node_modules, bin, obj, .git, and .stage-team (worker logs).
     Markdown: inline links, images, and reference definitions outside fenced
     and inline code, including heading and explicit <a id>/<a name> anchors.
     A whole destination <name> with no dot and no slash is a template
@@ -26,7 +26,7 @@
     pwsh -File scripts/Test-DocLinks.ps1 -Path docs
 
 .NOTES
-    Version: 1.0.0
+    Version: 1.0.1
     Output: one line per broken link, "file:line -> target (reason)", then a
     count line. Exit codes: 0 no broken link, 1 broken links, 2 missing path.
     Runs in Windows PowerShell 5.1 and pwsh 7 without modules.
@@ -38,7 +38,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$skipFolders = @('node_modules', 'bin', 'obj', '.git')
+$skipFolders = @('node_modules', 'bin', 'obj', '.git', '.stage-team')
 $anchorCache = @{}
 
 $rootPath = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $Path))

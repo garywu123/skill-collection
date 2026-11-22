@@ -4,23 +4,44 @@ Lists registered CLI workers and their real state.
 
 .DESCRIPTION
 Reads $env:LOCALAPPDATA\stage-team\runs\*.json. For a run marked running it
-checks the process (PID and start time) and the log: a dead process is failed;
-a log that waits on stdin, or has not grown for -StallMinutes, is stalled; a
-run past its timeout is overdue. Final states: done, failed, invalid (exit 0
-but the answer lacks the required pattern), stopped (Stop-Worker.ps1). Stalled,
-overdue and invalid runs need the Lead's action.
+checks the process (PID and start time) and the log:
+- failed: the runner is gone without a final state.
+- stalled: no log after 2 minutes, or the log's last line is Codex's stdin
+  prompt and nothing followed it for 60 seconds. Codex always prints that
+  prompt once at start, so its mere presence is not a stall.
+- overdue: past the run's timeout.
+- running: otherwise. A quiet log is not a stall: a high-effort reviewer can
+  reason for many minutes without output; LogIdleS shows how long.
+Final states: done, failed, invalid (exit 0 but the answer lacks the required
+pattern), stopped (Stop-Worker.ps1). Stalled, overdue and invalid runs need the
+Lead's action. Logs are read with shared access, so a worker writing its log
+never makes this script fail.
 
 .EXAMPLE
 .\Get-WorkerStatus.ps1            # every run
 .\Get-WorkerStatus.ps1 -Name astra-review-r1
 #>
 [CmdletBinding()]
-param([string] $Name = '*', [int] $StallMinutes = 5)
+param([string] $Name = '*')
 
 $registry = Join-Path $env:LOCALAPPDATA 'stage-team\runs'
 $now = (Get-Date).ToUniversalTime()
+
+function Read-SharedText([string] $Path, [int] $TailBytes = 0) {
+    # Opens with ReadWrite sharing so a file another process is writing can be read.
+    try {
+        $fs = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+        try {
+            if ($TailBytes -gt 0 -and $fs.Length -gt $TailBytes) { $fs.Seek(-$TailBytes, 'End') | Out-Null }
+            (New-Object IO.StreamReader($fs)).ReadToEnd()
+        } finally { $fs.Dispose() }
+    } catch { $null }
+}
+
 Get-ChildItem (Join-Path $registry "$Name.json") -ErrorAction SilentlyContinue | ForEach-Object {
-    $run = Get-Content $_.FullName -Raw | ConvertFrom-Json
+    $json = Read-SharedText $_.FullName
+    if (-not $json) { return }
+    $run = $json | ConvertFrom-Json
     $state = $run.state
     $logAge = $null
     if (Test-Path $run.log) {
@@ -33,11 +54,12 @@ Get-ChildItem (Join-Path $registry "$Name.json") -ErrorAction SilentlyContinue |
         # Same PID with another start time is a reused PID: the runner is gone.
         $alive = $proc -and $run.pid_started_utc -and
             ($proc.StartTime.ToUniversalTime().ToString('o') -eq $run.pid_started_utc)
-        $waitsOnStdin = (Test-Path $run.log) -and (Select-String -Path $run.log -SimpleMatch 'Reading additional input from stdin' -Quiet) -and $logAge -gt 30
+        $tail = if ($null -ne $logAge) { Read-SharedText $run.log 4096 }
+        $lastLine = if ($tail) { ($tail -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 1) }
+        $waitsOnStdin = $lastLine -and $lastLine -match 'Reading additional input from stdin' -and $logAge -gt 60
         if (-not $alive) { $state = 'failed' }
+        elseif ($null -eq $logAge -and $minutes -ge 2) { $state = 'stalled' }
         elseif ($waitsOnStdin) { $state = 'stalled' }
-        elseif ($null -eq $logAge -and $minutes -ge 1) { $state = 'stalled' }
-        elseif ($logAge -gt $StallMinutes * 60) { $state = 'stalled' }
         elseif ($minutes -gt $run.timeout_minutes) { $state = 'overdue' }
     }
     [pscustomobject]@{

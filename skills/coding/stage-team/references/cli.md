@@ -32,16 +32,20 @@ stdin...` and waits forever, with no window and no output.
 |---|---|
 | `Start-Worker.ps1` | Writes the run record `%LOCALAPPDATA%\stage-team\runs\<name>.json`, starts `Invoke-WorkerRun.ps1` in a window titled `stage-team: <name>` (or hidden with `-Visibility log`), waits `-StartCheckSeconds` (45) and prints the state. Refuses a name that is still running |
 | `Invoke-WorkerRun.ps1` | Runs `codex exec ... < NUL` through a `.cmd` file, shows output in the window and appends it to `<name>.log` (UTF-8); at exit writes `exit_code`, `session_id` and the state: `done` (exit 0, non-empty `-o` file matching `-RequirePattern`, default `result state`), `invalid` (exit 0 but no match), `failed` otherwise |
-| `Get-WorkerStatus.ps1` | Lists every run, or `-Name <name>`: `running`, `stalled` (waits on stdin, no log after 1 min, or log idle over `-StallMinutes`, 5), `overdue` (past `timeout_minutes`), `done`, `invalid`, `stopped`, `failed` (runner gone without a final state). The runner counts as alive only when its PID still has the recorded start time |
-| `Stop-Worker.ps1` | `-Name <name>`: stops the runner's whole process tree (deepest first, then the runner), only when the PID still has the recorded start time, and marks the run `stopped` |
+| `Get-WorkerStatus.ps1` | Lists every run, or `-Name <name>`: `running`, `stalled` (no log after 2 min, or the log's last line is Codex's stdin prompt with nothing after it for 60 s; Codex always prints that prompt once at start), `overdue` (past `timeout_minutes`), `done`, `invalid`, `stopped`, `failed` (runner gone without a final state). A quiet log is reported as `LogIdleS`, not as a stall. The runner counts as alive only when its PID still has the recorded start time. Logs are read with shared access |
+| `Wait-Worker.ps1` | `-Name <name>`: polls the status every 20 s and returns once the run is final or `stalled` / `overdue`. Run it as a background command so the host wakes the session; it never stops a worker |
+| `Stop-Worker.ps1` | `-Name <name>`: stops the runner's whole process tree (deepest first, then the runner), only when the PID still has the recorded start time, and marks the run `stopped`; a run that already ended keeps its state |
 
 Rules:
 
 - Act on the start check: anything but `running` or `done` is reported to the
   user at once with the log path; a `stalled` worker is stopped and started
   again only after its cause is fixed.
-- While waiting, check with `Get-WorkerStatus.ps1 -Name <name>` instead of
-  reading the log. When the user asks for progress, show its row.
+- While waiting, run `Wait-Worker.ps1 -Name <name>` in the background instead
+  of reading the log or polling by hand. When the user asks for progress, show
+  the `Get-WorkerStatus.ps1` row.
+- A retry after an execution failure (crash, `stalled`, `overdue`) does not
+  count as a review.
 - The `-o` file is `<LogDir>/<name>.out.md`; the record keeps `pid` for
   closing.
 

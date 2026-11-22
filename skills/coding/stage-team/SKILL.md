@@ -57,7 +57,8 @@ STATUS.md. Artifacts named in the brief (notebook, plan, code) stay writable.
    started with `scripts/Start-Worker.ps1`, never by a direct or background
    `codex exec` (an open stdin makes Codex wait silently). Its start check must
    say `running` or `done`; anything else goes to the user at once.
-   `scripts/Get-WorkerStatus.ps1` is the only progress source. An `invalid` run
+   `scripts/Get-WorkerStatus.ps1` is the only progress source, and
+   `scripts/Wait-Worker.ps1` (run in the background) the way to wait. An `invalid` run
    (exit 0 but a malformed answer) is reported, not retried silently. Close
    workers with `scripts/Stop-Worker.ps1` (whole process tree, PID checked
    against its start time) when the stage ends, fails, or is cancelled. The
@@ -104,25 +105,60 @@ the stage directly.
 
 - **Start.** The Lead starts the stage session with the host's session tool
   (or asks the user to open one when the host has none): fresh context, the
-  shared checkout (no worktree), the stage role's model, and a brief from
-  [assets/stage-session.template.md](assets/stage-session.template.md). One
-  stage session runs at a time; the Lead does not touch the checkout while it
-  runs. The handoff is files and git only, so any host that can start a
-  session or a CLI can be the Lead.
+  shared checkout (no worktree), the stage role's `model` **and `effort`**
+  from config, passed explicitly (an omitted effort is inherited from the
+  starting session), and a brief from
+  [assets/stage-session.template.md](assets/stage-session.template.md) that
+  names the session's own id. One stage session runs at a time; the Lead does
+  not touch the checkout while it runs. The handoff is files and git only, so
+  any host that can start a session or a CLI can be the Lead.
+- **Stages and context budget.** Plan, delivery and review are separate
+  sessions. A delivery session works through plan steps until its context
+  passes `limits.context_budget_k` (default 250K), then finishes the current
+  step, commits, writes the next step as the plan's current position and
+  returns `incomplete`; the Lead starts the next delivery session from the
+  plan. Past `limits.context_hard_k` (default 350K) it stops new work at once.
+  After the last step and the item's checks, a **review session** (the
+  delivery role) runs the delivery review loop on the whole diff in a fresh
+  context.
+- **Context guard.** On a Claude Code host the project installs
+  [scripts/context_guard.py](scripts/context_guard.py) as a `PostToolUse`
+  hook with both limits (`--soft 250 --hard 350`); it reads the context size
+  from the transcript and injects the stop instruction, so the session does
+  not have to judge its own size. Hosts without hooks fall back to
+  `limits.max_steps_per_session`.
+- **Output hygiene.** Read files by range or search, not whole; run builds
+  and tests with minimal verbosity and read only failures and the summary;
+  read a reviewer's `-o` file, never its log; never paste a large output twice.
+  Never overlap a build and a test run in the shared checkout (they lock each
+  other's outputs).
 - **Work.** The stage session does the work itself (no role subagent), starts
-  the stage's reviewers through the scripts, answers each finding, commits
-  when the project authorizes it, and updates the delivery status the project
-  keeps (for example its Feature Map row).
+  the stage's reviewers through the scripts with a prompt from
+  [assets/review-plan.template.md](assets/review-plan.template.md) or
+  [assets/review-delivery.template.md](assets/review-delivery.template.md),
+  answers each finding, commits when the project authorizes it, and updates
+  the delivery status the project keeps (for example its Feature Map row).
+- **Waiting.** After starting a worker, run `scripts/Wait-Worker.ps1 -Name
+  <run>` as a background command before ending the turn; the host wakes the
+  session when it returns. A quiet log alone is not a stall; act on
+  `stalled`, `overdue` or `invalid` only.
+- **Review count.** `limits.max_reviews` counts completed reviews. A retry
+  after an execution failure (crash, hang, timeout) does not count. A fix made
+  after the last allowed review is committed and reported `done-unreviewed`
+  with the open fix named; the Lead asks the user to waive it or allow one
+  more review. Non-blocking findings left at the limit are listed in the plan.
 - **Claim.** The stage session writes the claim file (`claim_path`): item,
-  stage, branch, base SHA, session, start time, last checkpoint, worker run
-  names. A stage session that ends a turn while the claim still names it is
-  still running (it may wait on a reviewer): the Lead waits for its report and
-  starts nothing else. A claim whose session has ended belongs to an
-  interrupted run: stop its workers with `Stop-Worker.ps1`, then recover from
-  the claim, the plan, git history and the dirty diff.
-- **Questions.** A question the sources do not answer is written in the plan;
-  the stage session first finishes every step that does not depend on it,
-  then returns. The item is blocked only when no such step is left.
+  stage, branch, base SHA, its own session id, start time, last checkpoint,
+  worker run names. A stage session that ends a turn while the claim still
+  names it is still running (it may wait on a reviewer): the Lead waits for
+  its report and starts nothing else. A claim whose session has ended belongs
+  to an interrupted run: stop its live workers with `Stop-Worker.ps1` (a run
+  already `done` needs no stop), then recover from the claim, the plan, git
+  history and the dirty diff.
+- **Questions.** A question the sources do not answer is written in the plan
+  and sent to the Lead (the host's session messaging, or the report); the
+  Lead asks the user. The stage session first finishes every step that does
+  not depend on it. The item is blocked only when no such step is left.
 - **Report.** A small structured return; details stay in the plan and git,
   which survive the session and travel to other machines (`.stage-team/` may
   be excluded from git):
