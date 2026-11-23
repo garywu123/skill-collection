@@ -75,7 +75,7 @@ validation 写 `docs/plans/<topic>.md`，不需要 Brief、Map 或虚构的 Feat
 `incomplete`；实验不验证任何 Feature。
 
 `stage-team` 让当前会话做 Lead：和用户讨论、写 brief、裁决、维护 STATUS.md；角色 subagent（architect、analyst、programmer）
-负责一个阶段，执行交给自身、嵌套 subagent 或 `codex exec`；`business`（按项目 persona 扮演业务用户）和 `engineering`
+或 stage session（`delegation: session`，一次一个，claim、context guard、report 文件交接）负责一个阶段，执行交给自身、嵌套 subagent 或 `codex exec`；`business`（按项目 persona 扮演业务用户）和 `engineering`
 两类只读 review 可按阶段在 `.stage-team/config.yaml` 开关。persona 规则由 `product-brief` 的
 [`references/persona.md`](10.product-brief/references/persona.md) 定义。细节见 [`stage-team/SKILL.md`](stage-team/SKILL.md)。
 `cross-agent` 已不再 deploy，源码保留作参考。

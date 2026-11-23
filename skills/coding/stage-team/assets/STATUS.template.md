@@ -12,7 +12,9 @@ Updated: <date>. Target ≤ 1000 words. Index only; plans and decision documents
 
 ## In Progress
 
+- lead: <Lead's own session id>
 - <stage>, <role>, writer <who>, started <date>
+- pending launch: <item> <stage> | active: <stage session id> (stage sessions)
 
 ## Decisions
 

@@ -31,16 +31,21 @@ provider. Continue a live role delegate with SendMessage instead of starting a
 new one. A role delegate's memory is not durable: its conclusions live in the
 artifacts it writes and in its report.
 
-Delegates do not write report or status files (the harness refuses them). They
-return the report as text; the Lead saves it where the brief says and writes
-STATUS.md. Artifacts named in the brief (notebook, plan, code) stay writable.
+Subagent delegates do not write report or status files (the harness refuses
+them). They return the report as text; the Lead saves it where the brief says
+and writes STATUS.md. Stage sessions write their own report file (Stage
+Sessions, Report). Artifacts named in the brief (notebook, plan, code) stay
+writable.
 
 ## Fixed Rules
 
 1. **One writer at a time.** The brief names the writer and its writable paths.
    Reviewers run read-only (`codex exec -s read-only`, `claude -p` with
    `--permission-mode plan`). A review applies to the revision it read; a later
-   edit to reviewed content voids that acceptance.
+   edit to reviewed content voids that acceptance. Closeout bookkeeping after
+   the reviewed revision (the status row, recorded results, retiring the plan,
+   the report) does not; the report names both the reviewed and the closeout
+   SHA.
 2. **Authorization does not grow through delegation.** A delegate never widens
    scope, adds requirements, or changes an authoritative input to pass a check.
 3. **Bounded retries.** At most `limits.max_reviews` reviews per lens and stage
@@ -64,7 +69,8 @@ STATUS.md. Artifacts named in the brief (notebook, plan, code) stay writable.
    against its start time) when the stage ends, fails, or is cancelled. The
    report lists what was closed.
 6. **Results have a state:** `done-reviewed`, `done-unreviewed` (with who waived
-   review and their words), `incomplete`, or `failed`. Analysis conclusions are
+   review and their words, or `waiver: pending` until the user answers),
+   `incomplete`, or `failed`. Analysis conclusions are
    `supported`, `refuted`, or `inconclusive`, each with its evidence location.
 
 ## Procedure
@@ -103,15 +109,27 @@ Feature's plan, then its delivery) runs in its own session instead of a role
 subagent, so the Lead's context stays small and the user can open and steer
 the stage directly.
 
-- **Start.** The Lead starts the stage session with the host's session tool
-  (or asks the user to open one when the host has none): fresh context, the
-  shared checkout (no worktree), the stage role's `model` **and `effort`**
-  from config, passed explicitly (an omitted effort is inherited from the
-  starting session), and a brief from
-  [assets/stage-session.template.md](assets/stage-session.template.md) that
-  names the session's own id. One stage session runs at a time; the Lead does
-  not touch the checkout while it runs. The handoff is files and git only, so
-  any host that can start a session or a CLI can be the Lead.
+- **Identity.** Every session takes its own id from the host's self lookup
+  (Claude Desktop: `get_session` with `self`), never from a parent, a brief
+  path or a transcript file name. The Lead records its id in STATUS.md
+  (`lead:`) and in each brief.
+- **Start.** Before starting a stage session the Lead writes `pending launch:
+  <item> <stage>` in STATUS.md; it starts nothing else while a launch is
+  pending or a claim is live. It starts the stage session with the host's
+  session tool (or asks the user to open one when the host has none): fresh
+  context, the shared checkout (no worktree), the stage role's `model` **and
+  `effort`** from config, passed explicitly (an omitted effort is inherited
+  from the starting session), and a brief from
+  [assets/stage-session.template.md](assets/stage-session.template.md). Then
+  it reads the child's actual model and effort back: a match replaces the
+  pending line with `active: <child id>` and the Lead tells the child to
+  proceed; a mismatch stops the child and goes to the user. The pending line
+  stays until the host confirms a failure or STATUS.md records the child; a
+  new Lead resolves it from the claim (the child's id) or the host's session
+  list, and asks the user when neither shows the child. One
+  stage session runs at a time; the Lead does not touch the checkout while it
+  runs. The handoff is files and git only, so any host that can start a
+  session or a CLI can be the Lead.
 - **Stages and context budget.** Plan and delivery are separate sessions.
   A delivery session works through plan steps until its context passes
   `limits.context_budget_k` (default 350K), then finishes the current step,
@@ -121,7 +139,15 @@ the stage directly.
   last step and the item's checks, the same delivery session runs the
   delivery review loop on the whole diff; a session that reaches the budget
   during the loop ends after the current review round, and the next delivery
-  session continues the loop from the plan.
+  session continues the loop from the plan. A stage session does only its
+  named item and stage, closeout included, then returns. At the hard limit it
+  waits only for a reviewer already running, within its timeout; a worker
+  whose cleanup it cannot confirm keeps the claim in place for recovery.
+- **Continuation.** On `incomplete`, once the matching report exists and the
+  claim is released, the Lead starts the next session of the same item and
+  stage from the plan without asking; that is not a next stage. It asks the
+  user only for `blocked`, `failed` after the allowed retry, a decision the
+  sources lack, or a review limit reached with open fixes.
 - **Context guard.** On a Claude Code host the project installs
   [scripts/context_guard.py](scripts/context_guard.py) as a `PostToolUse`
   hook; it reads both limits from the project config, reads the context size
@@ -141,38 +167,63 @@ the stage directly.
   the delivery status the project keeps (for example its Feature Map row).
 - **Waiting.** After starting a worker, run `scripts/Wait-Worker.ps1 -Name
   <run>` as a background command before ending the turn; the host wakes the
-  session when it returns. A quiet log alone is not a stall; act on
-  `stalled`, `overdue` or `invalid` only.
+  session when it returns. A quiet log alone is not a stall; act on each
+  state as the state table in [references/cli.md](references/cli.md) says.
 - **Review count.** `limits.max_reviews` counts completed reviews. A retry
-  after an execution failure (crash, hang, timeout) does not count. A fix made
-  after the last allowed review is committed and reported `done-unreviewed`
-  with the open fix named; the Lead asks the user to waive it or allow one
-  more review. Non-blocking findings left at the limit are listed in the plan.
-- **Claim.** The stage session writes the claim file (`claim_path`): item,
-  stage, branch, base SHA, its own session id, start time, last checkpoint,
-  worker run names. A stage session that ends a turn while the claim still
-  names it is still running (it may wait on a reviewer): the Lead waits for
-  its report and starts nothing else. A claim whose session has ended belongs
-  to an interrupted run: stop its live workers with `Stop-Worker.ps1` (a run
-  already `done` needs no stop), then recover from the claim, the plan, git
-  history and the dirty diff.
+  after an execution failure (crash, hang, timeout) does not count. After
+  each completed round the plan gets one line per lens: run name, reviewed
+  SHA, completed count, retries used, open findings, next action. A new
+  session continues from that line and keeps the counts. A fix made after the
+  last allowed review is committed and reported `done-unreviewed` with the
+  open fix named and `waiver: pending`; the Lead asks the user to waive it or
+  allow one more review. Non-blocking findings left at the limit are listed
+  in the plan.
+- **Claim.** The stage session first takes its own id (Identity), then writes
+  the claim file (`claim_path`) before any edit or worker: item, stage,
+  branch, the item's base SHA (kept across sessions of the item), its own
+  session id, start time, the brief's and plan's repo-relative paths, last
+  checkpoint, worker run names. It waits for the Lead's go-ahead before
+  editing project files or starting workers. It adds a worker's run name
+  before starting it; a checkpoint commit carries the plan's current
+  position, then `last_checkpoint` names that SHA. A stage session that ends
+  a turn while the claim still names it is still running (it may wait on a
+  reviewer): the Lead waits for its report and starts nothing else. A claim
+  whose session has ended but whose report file (same session id) exists
+  belongs to a finished run: the Lead deletes the claim and uses the report.
+  Any other claim whose session has ended belongs to an interrupted run: stop its live
+  workers with `Stop-Worker.ps1` (a run already `done` needs no stop),
+  reconcile commits after `last_checkpoint` and the named run records with
+  the plan's position and review lines, then recover from the claim, the
+  plan, git history and the dirty diff.
 - **Questions.** A question the sources do not answer is written in the plan
   and sent to the Lead (the host's session messaging, or the report); the
   Lead asks the user. The stage session first finishes every step that does
   not depend on it. The item is blocked only when no such step is left.
-- **Report.** A small structured return; details stay in the plan and git,
+- **Report.** A small structured report; details stay in the plan and git,
   which survive the session and travel to other machines (`.stage-team/` may
-  be excluded from git):
+  be excluded from git). To end, the stage session confirms its workers are
+  final, writes the report to `.stage-team/reports/<item>-<stage>-<session
+  id>.yaml` (UTF-8, written to a temporary name and renamed), deletes the
+  claim, then returns the same text. The Lead reads the report that matches
+  the item, stage and child id it started, never just the newest file, and
+  writes STATUS.md from it.
 
   ```yaml
   item: F30
   stage: delivery
-  result: verified        # blocked | failed | incomplete
+  session: <stage session id>
+  result: done-reviewed   # done-unreviewed | incomplete | blocked | failed
   reviewed_sha: <sha>
+  closeout_sha: <sha>     # or checkpoint_sha for incomplete
   reviews: {plan: 1, delivery: 3}
-  next: none              # or the decision or gate that waits
+  next: none              # or the next step, decision or gate that waits
   evidence: <plan path or commit>
   ```
+
+  The project's own status (for example a Feature Map row `verified`) stays
+  separate from this result. Briefs, handoff notes and reports live in
+  `.stage-team/`; status, claim, brief and report files are written as UTF-8
+  (the host's file tools, or an explicit encoding in a shell).
 
 ## STATUS.md
 
@@ -180,9 +231,10 @@ A navigation and recovery index, subordinate to plans and decision documents.
 Template: [assets/STATUS.template.md](assets/STATUS.template.md). Target ≤ 1000
 words; compress finished items to one line with a link, but never drop unique
 evidence or unresolved items to meet the target. Only the Lead writes it:
-before a launch, after a stage, after an interruption or decision, and at a
-handoff. A saved session id does not mean a live process. A new session reads
-STATUS.md first.
+its own id (`lead:`), before a launch (`pending launch`), after the start
+check (`active`), on each report (from the matching report file), after an
+interruption or decision, and at a handoff. A saved session id does not mean
+a live process. A new session reads STATUS.md first.
 
 ## Visibility
 
@@ -200,4 +252,5 @@ their progress shows in the host app.
 
 Stop after step 8 (with stage sessions: after checking the stage session's
 report). Do not start the next stage without the user's go-ahead, unless the
-user authorized a sequence.
+user authorized a sequence; continuing the same item and stage after
+`incomplete` needs none (Stage Sessions, Continuation).

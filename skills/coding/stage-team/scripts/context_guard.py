@@ -8,7 +8,11 @@ once at the soft limit, then after every tool call at the hard limit.
 Limits (thousands of tokens) come from `limits.context_budget_k` and
 `limits.context_hard_k` in the project config (default `.stage-team/config.yaml`
 under the hook's cwd), so the config is the only place to change them.
-`--soft`/`--hard` override the config; the defaults apply when neither is set.
+Only direct children of a top-level block `limits:` count, and each value must
+be a positive integer. `--soft`/`--hard` override the config. A missing,
+unreadable or malformed config, or soft >= hard, falls back to the defaults
+350/450; that is written to stderr and appended to any warning. The state
+file is best effort and the hook always exits 0, so it never blocks a tool call.
 
 Usage in settings:
     python <skill>/scripts/context_guard.py [--config .stage-team/config.yaml]
@@ -63,23 +67,57 @@ def last_context_tokens(path):
 
 
 def config_limits(path):
-    """Return {"soft": k, "hard": k} found in the config file; missing keys are absent."""
-    found = {}
+    """Return ({"soft": k, "hard": k}, problem) from the config's top-level `limits:` block.
+
+    Keys that are absent are left out. problem is None, or the reason the
+    config cannot be used; the caller then uses the defaults.
+    """
     try:
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                m = re.match(r"\s*(context_budget_k|context_hard_k)\s*:\s*(\d+)", line)
-                if m:
-                    found[CONFIG_KEYS[m.group(1)]] = int(m.group(2))
-    except OSError:
-        pass
-    return found
+        with open(path, "rb") as f:
+            text = f.read().decode("utf-8")
+    except FileNotFoundError:
+        return {}, f"no config at {path}"
+    except (OSError, UnicodeDecodeError) as e:
+        return {}, f"config unreadable ({type(e).__name__})"
+    found = {}
+    block = False
+    child_indent = None
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            if block:
+                break  # the limits block ended
+            m = re.match(r"limits\s*:(.*)$", line)
+            if m:
+                if re.sub(r"\s+#.*$", "", m.group(1)).strip():
+                    return {}, "limits is not a block mapping"
+                block = True
+            continue
+        if not block:
+            continue
+        if child_indent is None:
+            child_indent = indent
+        if indent != child_indent:
+            continue  # inside a nested mapping, or not a direct child
+        m = re.match(r"\s*([A-Za-z_][\w-]*)\s*:(.*)$", line)
+        if not m or m.group(1) not in CONFIG_KEYS:
+            continue
+        value = re.sub(r"\s+#.*$", "", m.group(2)).strip()
+        if not re.fullmatch(r"[1-9]\d*", value):
+            return {}, f"limits.{m.group(1)} is not a positive integer: {value!r}"
+        found[CONFIG_KEYS[m.group(1)]] = int(value)
+    return found, None
 
 
 def state_path(session_id):
     base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
     folder = os.path.join(base, "stage-team", "context")
-    os.makedirs(folder, exist_ok=True)
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError:
+        pass  # best effort: the read and write below fail quietly
     return os.path.join(folder, f"{session_id}.json")
 
 
@@ -88,7 +126,10 @@ def main():
     parser.add_argument("--config", default=os.path.join(".stage-team", "config.yaml"))
     parser.add_argument("--soft", type=int)
     parser.add_argument("--hard", type=int)
-    args = parser.parse_args()
+    try:
+        args = parser.parse_args()
+    except SystemExit:
+        return 0  # bad hook arguments must not block a tool call either
 
     try:
         hook = json.load(sys.stdin)
@@ -98,9 +139,17 @@ def main():
     if tokens is None:
         return 0
 
-    config = config_limits(os.path.join(hook.get("cwd") or os.getcwd(), args.config))
-    args.soft = args.soft or config.get("soft", DEFAULT_SOFT_K)
-    args.hard = args.hard or config.get("hard", DEFAULT_HARD_K)
+    config, problem = config_limits(os.path.join(hook.get("cwd") or os.getcwd(), args.config))
+    if problem:
+        config = {}
+    soft = args.soft if args.soft is not None else config.get("soft", DEFAULT_SOFT_K)
+    hard = args.hard if args.hard is not None else config.get("hard", DEFAULT_HARD_K)
+    if not 0 < soft < hard:
+        problem = problem or f"soft {soft}K is not below hard {hard}K"
+        soft, hard = DEFAULT_SOFT_K, DEFAULT_HARD_K
+    note = f" (limits: defaults, {problem})" if problem else ""
+    if problem:
+        print(f"[context_guard] limits: defaults, {problem}", file=sys.stderr)
 
     k = tokens // 1000
     session_id = hook.get("session_id", "unknown")
@@ -108,18 +157,24 @@ def main():
     try:
         with open(path, encoding="utf-8") as f:
             warned = json.load(f).get("soft_warned", False)
-    except (OSError, ValueError):
-        warned = False
+    except Exception:
+        warned = False  # best effort: a missing or broken marker means not warned
 
-    if k >= args.hard:
-        text = HARD_TEXT.format(k=k, hard=args.hard)
-    elif k >= args.soft and not warned:
-        text = SOFT_TEXT.format(k=k, soft=args.soft)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"soft_warned": True, "tokens": tokens}, f)
+    if k >= hard:
+        text = HARD_TEXT.format(k=k, hard=hard) + note
+    elif k >= soft and not warned:
+        text = SOFT_TEXT.format(k=k, soft=soft) + note
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"soft_warned": True, "tokens": tokens}, f)
+        except OSError:
+            pass  # best effort: the warning still goes out
     else:
-        if k < args.soft and warned:  # context shrank (compaction): arm again
-            os.remove(path)
+        if k < soft and warned:  # context shrank (compaction): arm again
+            try:
+                os.remove(path)
+            except OSError:
+                pass
         return 0
 
     json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse",
@@ -128,4 +183,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:
+        sys.exit(0)  # never block a tool call

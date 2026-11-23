@@ -4,13 +4,25 @@ Runs the codex command of one run record; started by Start-Worker.ps1.
 
 .DESCRIPTION
 Runs `codex exec` through cmd.exe with stdin from NUL, so Codex never waits
-for input. Output goes to the window and to the log. At exit it writes the
-exit code, the session id and the final state (done or failed) into the record.
+for input. Output goes to the window and to the log. It owns the record after
+the launch: before codex starts it records its own PID, the PID's start time
+and running; at exit it writes the exit code, the session id and the final
+state (done, invalid or failed). A record that is no longer starting
+(stopped) or is past start_deadline_utc (already a launch failure) is left alone.
 #>
 param([Parameter(Mandatory)] [string] $RunFile)
 
 $run = Get-Content $RunFile -Raw | ConvertFrom-Json
 $host.UI.RawUI.WindowTitle = "stage-team: $($run.name)"
+if ($run.state -ne 'starting' -or ($run.start_deadline_utc -and
+        [datetime]::Parse($run.start_deadline_utc).ToUniversalTime() -lt (Get-Date).ToUniversalTime())) {
+    exit 1
+}
+# PID plus process start time identify the runner, so a reused PID is never taken for it.
+$run.pid = $PID
+$run.pid_started_utc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o')
+$run.state = 'running'
+$run | ConvertTo-Json | Set-Content $RunFile -Encoding UTF8
 
 function ConvertTo-CmdArg([string] $a) {
     if ($a -match '[\s"&|<>^]') { '"' + ($a -replace '"', '\"') + '"' } else { $a }

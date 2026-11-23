@@ -3,9 +3,11 @@
 Lists registered CLI workers and their real state.
 
 .DESCRIPTION
-Reads $env:LOCALAPPDATA\stage-team\runs\*.json. For a run marked running it
-checks the process (PID and start time) and the log:
-- failed: the runner is gone without a final state.
+Reads $env:LOCALAPPDATA\stage-team\runs\*.json. A run marked starting stays
+starting until its start_deadline_utc; past it, with no runner PID recorded,
+it is failed (Reason: launch failed). For a run marked running it checks the
+process (PID and start time) and the log:
+- failed: the runner is gone without a final state (Reason says so).
 - stalled: no log after 2 minutes, or the log's last line is Codex's stdin
   prompt and nothing followed it for 60 seconds. Codex always prints that
   prompt once at start, so its mere presence is not a stall.
@@ -49,6 +51,11 @@ Get-ChildItem (Join-Path $registry "$Name.json") -ErrorAction SilentlyContinue |
     }
     $started = [datetime]::Parse($run.started_utc).ToUniversalTime()
     $minutes = [int]($now - $started).TotalMinutes
+    $reason = $null
+    if ($state -eq 'starting') {
+        $deadline = if ($run.start_deadline_utc) { [datetime]::Parse($run.start_deadline_utc).ToUniversalTime() } else { $started }
+        if ($now -gt $deadline) { $state = 'failed'; $reason = 'launch failed: no runner PID by start_deadline_utc' }
+    }
     if ($state -eq 'running') {
         $proc = if ($run.pid) { Get-Process -Id $run.pid -ErrorAction SilentlyContinue }
         # Same PID with another start time is a reused PID: the runner is gone.
@@ -57,7 +64,7 @@ Get-ChildItem (Join-Path $registry "$Name.json") -ErrorAction SilentlyContinue |
         $tail = if ($null -ne $logAge) { Read-SharedText $run.log 4096 }
         $lastLine = if ($tail) { ($tail -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 1) }
         $waitsOnStdin = $lastLine -and $lastLine -match 'Reading additional input from stdin' -and $logAge -gt 60
-        if (-not $alive) { $state = 'failed' }
+        if (-not $alive) { $state = 'failed'; $reason = 'runner gone without a final state' }
         elseif ($null -eq $logAge -and $minutes -ge 2) { $state = 'stalled' }
         elseif ($waitsOnStdin) { $state = 'stalled' }
         elseif ($minutes -gt $run.timeout_minutes) { $state = 'overdue' }
@@ -65,6 +72,7 @@ Get-ChildItem (Join-Path $registry "$Name.json") -ErrorAction SilentlyContinue |
     [pscustomobject]@{
         Name     = $run.name
         State    = $state
+        Reason   = $reason
         Pid      = $run.pid
         Minutes  = $minutes
         LogIdleS = $logAge
