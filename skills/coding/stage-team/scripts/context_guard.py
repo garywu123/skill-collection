@@ -5,21 +5,31 @@ main-thread assistant turn from the transcript (input + cache read + cache
 creation tokens), and injects an instruction through additionalContext:
 once at the soft limit, then after every tool call at the hard limit.
 
-Usage in settings (thresholds in thousands of tokens):
-    python <skill>/scripts/context_guard.py --soft 250 --hard 350
+Limits (thousands of tokens) come from `limits.context_budget_k` and
+`limits.context_hard_k` in the project config (default `.stage-team/config.yaml`
+under the hook's cwd), so the config is the only place to change them.
+`--soft`/`--hard` override the config; the defaults apply when neither is set.
+
+Usage in settings:
+    python <skill>/scripts/context_guard.py [--config .stage-team/config.yaml]
 """
 
 import argparse
 import json
 import os
+import re
 import sys
 
 TAIL_BYTES = 4 * 1024 * 1024
+DEFAULT_SOFT_K = 350
+DEFAULT_HARD_K = 450
+CONFIG_KEYS = {"context_budget_k": "soft", "context_hard_k": "hard"}
 
 SOFT_TEXT = (
     "[context_guard] This session's context is {k}K tokens, past the soft budget of {soft}K. "
-    "Stage session: finish only the current step, commit, write the next step in the plan's "
-    "current position, and return the report with result: incomplete. "
+    "Stage session: finish only the current step or review round, commit, write the next step "
+    "(or the next review round) in the plan's current position, and return the report with "
+    "result: incomplete. "
     "Any other session: tell the user and suggest continuing in a new session."
 )
 HARD_TEXT = (
@@ -52,6 +62,20 @@ def last_context_tokens(path):
     return None
 
 
+def config_limits(path):
+    """Return {"soft": k, "hard": k} found in the config file; missing keys are absent."""
+    found = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r"\s*(context_budget_k|context_hard_k)\s*:\s*(\d+)", line)
+                if m:
+                    found[CONFIG_KEYS[m.group(1)]] = int(m.group(2))
+    except OSError:
+        pass
+    return found
+
+
 def state_path(session_id):
     base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
     folder = os.path.join(base, "stage-team", "context")
@@ -61,8 +85,9 @@ def state_path(session_id):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--soft", type=int, default=250)
-    parser.add_argument("--hard", type=int, default=350)
+    parser.add_argument("--config", default=os.path.join(".stage-team", "config.yaml"))
+    parser.add_argument("--soft", type=int)
+    parser.add_argument("--hard", type=int)
     args = parser.parse_args()
 
     try:
@@ -72,6 +97,10 @@ def main():
         return 0  # never block a tool call on a monitoring error
     if tokens is None:
         return 0
+
+    config = config_limits(os.path.join(hook.get("cwd") or os.getcwd(), args.config))
+    args.soft = args.soft or config.get("soft", DEFAULT_SOFT_K)
+    args.hard = args.hard or config.get("hard", DEFAULT_HARD_K)
 
     k = tokens // 1000
     session_id = hook.get("session_id", "unknown")

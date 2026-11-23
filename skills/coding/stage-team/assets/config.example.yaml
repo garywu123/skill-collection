@@ -9,8 +9,8 @@ claim_path: .stage-team/claim.yaml   # used with delegation: session
 limits:
   max_reviews: 3              # completed reviews per lens and stage; execution retries do not count
   worker_timeout_minutes: 30
-  context_budget_k: 250       # session mode: past this a stage session ends at the next step boundary
-  context_hard_k: 350         # session mode: past this it stops new work at once
+  context_budget_k: 350       # session mode: past this a stage session ends at the next step or review-round boundary; context_guard reads it
+  context_hard_k: 450         # session mode: past this it stops new work at once; context_guard reads it
   max_steps_per_session: 3    # session mode: only on hosts without the context_guard hook
 
 roles:                        # subagents or stage sessions; pass model and effort explicitly

@@ -112,21 +112,22 @@ the stage directly.
   names the session's own id. One stage session runs at a time; the Lead does
   not touch the checkout while it runs. The handoff is files and git only, so
   any host that can start a session or a CLI can be the Lead.
-- **Stages and context budget.** Plan, delivery and review are separate
-  sessions. A delivery session works through plan steps until its context
-  passes `limits.context_budget_k` (default 250K), then finishes the current
-  step, commits, writes the next step as the plan's current position and
-  returns `incomplete`; the Lead starts the next delivery session from the
-  plan. Past `limits.context_hard_k` (default 350K) it stops new work at once.
-  After the last step and the item's checks, a **review session** (the
-  delivery role) runs the delivery review loop on the whole diff in a fresh
-  context.
+- **Stages and context budget.** Plan and delivery are separate sessions.
+  A delivery session works through plan steps until its context passes
+  `limits.context_budget_k` (default 350K), then finishes the current step,
+  commits, writes the next step as the plan's current position and returns
+  `incomplete`; the Lead starts the next delivery session from the plan. Past
+  `limits.context_hard_k` (default 450K) it stops new work at once. After the
+  last step and the item's checks, the same delivery session runs the
+  delivery review loop on the whole diff; a session that reaches the budget
+  during the loop ends after the current review round, and the next delivery
+  session continues the loop from the plan.
 - **Context guard.** On a Claude Code host the project installs
   [scripts/context_guard.py](scripts/context_guard.py) as a `PostToolUse`
-  hook with both limits (`--soft 250 --hard 350`); it reads the context size
+  hook; it reads both limits from the project config, reads the context size
   from the transcript and injects the stop instruction, so the session does
-  not have to judge its own size. Hosts without hooks fall back to
-  `limits.max_steps_per_session`.
+  not have to judge its own size. Change the limits only in the config. Hosts
+  without hooks fall back to `limits.max_steps_per_session`.
 - **Output hygiene.** Read files by range or search, not whole; run builds
   and tests with minimal verbosity and read only failures and the summary;
   read a reviewer's `-o` file, never its log; never paste a large output twice.
