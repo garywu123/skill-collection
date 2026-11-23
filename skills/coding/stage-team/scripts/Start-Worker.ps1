@@ -9,12 +9,15 @@ starting, with a new start_id and start_deadline_utc -StartCheckSeconds ahead
 `codex exec` with stdin from NUL), then waits -StartCheckSeconds and reports
 the state: starting, running, stalled, done or failed. -StartCheckSeconds 0
 reports at once, usually starting.
-After the launch only the runner writes the record: it records its own PID and
-running, then the final state, so a fast exit is never overwritten. A runner
-that has not recorded its PID by the deadline is a launch failure (failed); a
-runner whose start_id no longer matches the record never launches codex.
-Every read-change-write of a record (start, runner, stop) holds the run's
-named mutex, so a stop is never overwritten by a runner's stale copy.
+After the launch only the runner (its PID, running, its result) and
+Stop-Worker.ps1 write the record, each under the record's lock (RunRecord.ps1)
+and only for the same start_id, so neither overwrites the other.
+A name is refused while its previous runner is still alive (whatever the
+record says), while it is starting or stopping, while it lost its runner
+without a final state (run Stop-Worker.ps1 first), while its stop could not
+confirm cleanup, or while its record is unreadable: a new start never takes
+over a record whose processes may still run. After a manual check finds no
+process of the run left, Stop-Worker.ps1 -ClearHash frees the name.
 A worker that has not written its log, or waits on stdin, is reported stalled.
 An old -o file or log that cannot be deleted stops the start.
 
@@ -36,25 +39,18 @@ param(
     [int] $TimeoutMinutes = 30,
     [int] $StartCheckSeconds = 45,
     # A done run's -o file must match this (case-insensitive regex, checked per line), else
-    # the run is invalid. Default: a whole line `Result state: passed|findings`, plain,
-    # `**Result state: findings**` or `**Result state:** findings`, optionally followed by a
-    # dash-delimited note; an unmatched ** is rejected.
-    [string] $RequirePattern = '(?im)^(?:Result state:[ \t]*(?:passed|findings)(?:[ \t]+[-\u2013\u2014][^\r\n]*?)?(?<!\*)|\*\*Result state:[ \t]*(?:passed|findings)(?:[ \t]+[-\u2013\u2014][^\r\n]*?)?\*\*|\*\*Result state:\*\*[ \t]*(?:passed|findings)(?:[ \t]+[-\u2013\u2014][^\r\n]*?)?(?<!\*))[ \t]*\r?$'
+    # the run is invalid. Default: a line that starts with the status field, plain
+    # `Result state: passed|findings`, `**Result state:** findings` or bold up to a closing
+    # `**` (`**Result state: findings**`, `**Result state: findings - 2 blocking**`), then
+    # the line's end or whitespace and any note.
+    [string] $RequirePattern = '(?im)^(?:Result state:[ \t]*(?:passed|findings)|\*\*Result state:[ \t]*(?:passed|findings)(?:[ \t][^\r\n]*?)?\*\*|\*\*Result state:\*\*[ \t]*(?:passed|findings))(?:[ \t][^\r\n]*)?\r?$'
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'RunRecord.ps1')
 
-function Enter-RunLock([string] $RunName) {
-    # One named mutex per run name serializes every read-change-write of its record.
-    $m = New-Object Threading.Mutex($false, "stage-team-run-$RunName")
-    try { if (-not $m.WaitOne(30000)) { throw "The record of run '$RunName' stayed locked for 30 s." } }
-    catch [Threading.AbandonedMutexException] { }  # its last holder died; the mutex is ours now
-    $m
-}
-
-$registry = Join-Path $env:LOCALAPPDATA 'stage-team\runs'
-New-Item -ItemType Directory -Force $registry, $LogDir | Out-Null
-$runFile = Join-Path $registry "$Name.json"
+New-Item -ItemType Directory -Force $RunRegistry, $LogDir | Out-Null
+$runFile = Join-Path $RunRegistry "$Name.json"
 if (-not (Test-Path $PromptFile)) { throw "Prompt file not found: $PromptFile" }
 
 $codexArgs = @('exec', '-C', (Resolve-Path $WorkDir).Path, '-s', $Sandbox)
@@ -66,18 +62,27 @@ $log = Join-Path $LogDir "$Name.log"
 $codexArgs += @('-o', $out, "Read and follow the brief at $((Resolve-Path $PromptFile).Path)")
 $startId = [guid]::NewGuid().ToString('N')
 
-$lock = Enter-RunLock $Name
+$lock = Enter-RunLock $runFile
 try {
-    if (Test-Path $runFile) {
-        $old = Get-Content $runFile -Raw | ConvertFrom-Json
-        $oldProc = if ($old.pid) { Get-Process -Id $old.pid -ErrorAction SilentlyContinue }
-        $oldAlive = $oldProc -and $old.pid_started_utc -and
-            ($oldProc.StartTime.ToUniversalTime().ToString('o') -eq $old.pid_started_utc)
-        if ($old.state -eq 'running' -and $oldAlive) {
-            throw "Run '$Name' is still running (PID $($old.pid)). Stop it or choose another name."
+    $old = $null
+    try { $old = Read-RunRecord $runFile }
+    catch { throw "$($_.Exception.Message) Clear it after a manual cleanup check (cli.md, Known Limits: receipt, then Stop-Worker.ps1 -ClearHash), or choose another name." }
+    if ($old) {
+        if (Test-RunnerAlive $old) {
+            throw "Run '$Name' still has a live runner (PID $($old.pid), state $($old.state)). Stop it or choose another name."
         }
-        if ($old.state -eq 'starting' -and $old.start_deadline_utc -and
-            [datetime]::Parse($old.start_deadline_utc).ToUniversalTime() -gt (Get-Date).ToUniversalTime()) {
+        if ($old.state -eq 'stopping') {
+            throw "Run '$Name' is being stopped. Wait for its stop, or, if Get-WorkerStatus.ps1 says 'stop interrupted', run Stop-Worker.ps1 -Name $Name; or choose another name."
+        }
+        if ($old.state -eq 'running') {
+            # The runner died without a final state; its processes may still run.
+            throw "Run '$Name' lost its runner without a final state. Run Stop-Worker.ps1 -Name $Name first, or choose another name."
+        }
+        if ($old.state -eq 'stopped' -and $old.cleanup -eq 'unconfirmed') {
+            throw "Run '$Name' was stopped without confirmed cleanup. Clear it after a manual cleanup check (cli.md, Known Limits: receipt, then Stop-Worker.ps1 -ClearHash), or choose another name."
+        }
+        $oldDeadline = ConvertTo-UtcTime $old.start_deadline_utc
+        if ($old.state -eq 'starting' -and $oldDeadline -and $oldDeadline -gt (Get-Date).ToUniversalTime()) {
             throw "Run '$Name' is still starting. Wait for its start check or choose another name."
         }
     }
@@ -92,21 +97,22 @@ try {
     $run = [ordered]@{
         name = $Name; tool = 'codex'; model = $Model; effort = $Effort; sandbox = $Sandbox
         workdir = $WorkDir; prompt_file = $PromptFile; args = $codexArgs
-        log = $log; out = $out; pid = $null; pid_started_utc = $null; state = 'starting'; exit_code = $null
+        log = $log; out = $out; pid = $null; pid_started_utc = $null; state = 'starting'
+        exit_code = $null; result = $null; cleanup = $null
         require_pattern = $RequirePattern; start_id = $startId
-        started_utc = (Get-Date).ToUniversalTime().ToString('o'); finished_utc = $null
+        started_utc = (Get-Date).ToUniversalTime().ToString('o'); finished_utc = $null; stop_requested_utc = $null
         # A floor keeps -StartCheckSeconds 0 (report at once) from being a launch failure at once.
         start_deadline_utc = (Get-Date).ToUniversalTime().AddSeconds([math]::Max($StartCheckSeconds, 30)).ToString('o')
         timeout_minutes = $TimeoutMinutes; session_id = $null
     }
-    $run | ConvertTo-Json | Set-Content $runFile -Encoding UTF8
-} finally { $lock.ReleaseMutex() }
+    Write-RunRecord $run $runFile
+} finally { $lock.Dispose() }
 
 $runner = Join-Path $PSScriptRoot 'Invoke-WorkerRun.ps1'
 $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$runner`"", '-RunFile', "`"$runFile`"", '-StartId', $startId)
 $startArgs = @{ FilePath = 'powershell.exe'; ArgumentList = $psArgs; PassThru = $true }
 if ($Visibility -eq 'log') { $startArgs.WindowStyle = 'Hidden' }
-# From here on only the runner writes the record (its PID, running, the final state).
+# From here on this script never writes the record.
 Start-Process @startArgs | Out-Null
 
 # Start check: the run must produce output and must not wait on stdin.

@@ -38,25 +38,37 @@ stdin...` and waits forever, with no window and no output.
 
 | Script | Does |
 |---|---|
-| `Start-Worker.ps1` | Deletes the old `-o` file and log (fails if one cannot be deleted), writes the run record `%LOCALAPPDATA%\stage-team\runs\<name>.json` as `starting` with a new `start_id` and `start_deadline_utc` (now + `-StartCheckSeconds`, 45, at least 30 s), starts `Invoke-WorkerRun.ps1 -StartId <start_id>` in a window titled `stage-team: <name>` (or hidden with `-Visibility log`), waits `-StartCheckSeconds` and prints the state (`-StartCheckSeconds 0`: at once, usually `starting`). Never writes the record after the launch. Refuses a name that is still starting or running |
-| `Invoke-WorkerRun.ps1` | Registers first: re-reads the record and, only if it is still `starting`, has its `-StartId` and is not past the deadline, records its own `pid`, `pid_started_utc` and `running`; otherwise, or if that write fails, exits 1 without launching codex. Then runs `codex exec ... < NUL` through a `.cmd` file, shows output in the window and appends it to `<name>.log` (UTF-8); at exit writes `exit_code`, `session_id` and the state: `done` (exit 0, non-empty `-o` file matching `-RequirePattern`), `invalid` (exit 0 but no match), `failed` otherwise |
-| `Get-WorkerStatus.ps1` | Lists every run, or `-Name <name>`: `starting` (until `start_deadline_utc`), `running`, `stalled` (no log after 2 min, or the log's last line is Codex's stdin prompt with nothing after it for 60 s; Codex always prints that prompt once at start), `overdue` (past `timeout_minutes`), `done`, `invalid`, `stopped`, `failed` (`Reason`: `launch failed` when no runner PID by the deadline, `runner gone` when the runner died without a final state; empty when the runner recorded it). A quiet log is reported as `LogIdleS`, not as a stall. The runner counts as alive only when its PID still has the recorded start time. Logs are read with shared access |
-| `Wait-Worker.ps1` | `-Name <name>`: polls the status every 20 s and returns once the run is final or `stalled` / `overdue`; a `starting` run is waited on until its deadline. Run it as a background command so the host wakes the session; it never stops a worker |
-| `Stop-Worker.ps1` | `-Name <name>`: stops the runner's whole process tree (deepest first, then the runner), only when the PID still has the recorded start time, and marks the run `stopped`; a run that already ended keeps its state |
+| `Start-Worker.ps1` | Deletes the old `-o` file and log (fails if one cannot be deleted), writes the run record `%LOCALAPPDATA%\stage-team\runs\<name>.json` as `starting` with a new `start_id` and `start_deadline_utc` (now + `-StartCheckSeconds`, 45, at least 30 s), starts `Invoke-WorkerRun.ps1 -StartId <start_id>` in a window titled `stage-team: <name>` (or hidden with `-Visibility log`), waits `-StartCheckSeconds` and prints the state (`-StartCheckSeconds 0`: at once, usually `starting`). Never writes the record after the launch. Refuses a name whose previous runner is still alive (whatever the record says), that is `starting` or `stopping`, whose runner died without a final state (stop it first), that was `stopped` with `cleanup: unconfirmed`, or whose record is unreadable |
+| `Invoke-WorkerRun.ps1` | Registers first: re-reads the record and, only if it is still `starting`, has its `-StartId` and is not past the deadline, records its own `pid`, `pid_started_utc` and `running`; otherwise, or if that write fails, exits 1 without launching codex. Then runs `codex exec ... < NUL` through a `.cmd` file, shows output in the window and appends it to `<name>.log` (UTF-8); at exit writes `exit_code`, `session_id` and the state: `done` (exit 0, non-empty `-o` file matching `-RequirePattern`), `invalid` (exit 0 but no match), `failed` otherwise; only while the record still carries its `start_id`. The result is also kept as `result`; a run marked `stopping` or `stopped` keeps that state |
+| `Get-WorkerStatus.ps1` | Lists every run, or `-Name <name>`: `unreadable` (the record exists but is damaged or lacks the identity its state needs, such as a `running` record without `pid`; never reported as absent), `busy` (its lock stayed held for 10 s; the run's state is unknown, not damaged), `starting` (until `start_deadline_utc`), `running`, `stalled` (no log after 2 min, or the log's last line is Codex's stdin prompt with nothing after it for 60 s; Codex always prints that prompt once at start), `overdue` (past `timeout_minutes`), `stopping` (`Reason: stop interrupted` when its `Stop-Worker.ps1` is gone, `stop overdue` when it is still alive after 2 min), `done`, `invalid`, `stopped`, `failed` (`Reason`: `launch failed` when no runner PID by the deadline, `runner gone` when the runner died without a final state; empty when the runner recorded it). A quiet log is reported as `LogIdleS`, not as a stall. The runner counts as alive only when its PID still has the recorded start time. Logs are read with shared access |
+| `Wait-Worker.ps1` | `-Name <name>`: polls the status every 20 s and returns once the run is final or `stalled`, `overdue`, `unreadable`, or a stop was interrupted; it keeps waiting on a `starting` run until its deadline, on a stop in progress, and on `busy` for up to 5 min in a row (then returns `busy`); exit 2 only when no record exists. Run it as a background command so the host wakes the session; it never stops a worker |
+| `Stop-Worker.ps1` | `-Name <name>`: marks the run `stopping` with its own PID, takes one process snapshot and, only if the runner is in it with its recorded start time, stops its process tree (children started after their parent, deepest first, then the runner; identity is the PID plus the start time to the microsecond, CIM's precision; each process opened, its start time checked and killed through the same handle; a process whose start time cannot be read is left and makes cleanup `unconfirmed`), waits up to 15 s for them to go, and marks the same `start_id` `stopped` with `cleanup: confirmed` or `unconfirmed` (also after any error during cleanup). A runner that never registered is marked `stopped`, `confirmed`; a dead runner that had registered (a crash, or an interrupted stop) `stopped`, `unconfirmed`. A run that already ended keeps its state; a stop in progress is left to finish. `-ClearHash <SHA256>`: after a manual cleanup check, deletes the record only if its `Get-FileHash` is still the one in the receipt and, when readable, its runner is not alive (Known Limits) |
 
-Every read-change-write of a run record (start, the runner's registration
-and exit, stop) holds a named mutex per run name, so a stop is never
-overwritten by a runner still starting: that runner sees `stopped` and never
-launches codex. A delayed runner whose `start_id` was replaced by a newer
-start under the same name never launches either.
+Every read of a run record, and every read-change-write (start, the
+runner's registration and exit, each phase of a stop), holds the record's
+lock: an exclusive handle on `<name>.lock` beside it. The lock has the file
+system's identity, so any casing of a name is one lock; it holds across the
+user's Windows logon sessions and is released when its holder dies. Holders
+keep it for one write, never during process cleanup or a worker run. A
+record is replaced whole (temporary file, then swap), so no reader sees half
+of one. The runner writes only while the record carries its `start_id`: a
+runner that sees `stopped` or another `start_id` at registration never
+launches codex, and one that sees another `start_id` at exit writes nothing.
+A stop and the runner's result never overwrite each other: a runner that
+finishes during a stop records `result`, and the run stays `stopped`. A
+`running` or `stopping` record without `pid` and `pid_started_utc` is
+unreadable, so a stub never passes for a run that never started.
 
-The default `-RequirePattern`, for every worker, accepts only a whole line
-`Result state: passed` or `Result state: findings`, the line the prompt
-footer below and the review templates ask for: case-insensitive, plain,
-`**Result state: findings**` or `**Result state:** findings`, optionally
-followed by ` — <note>`. An unmatched `**`, a quote (`> Result state: ...`),
-`passed-over` or prose that only mentions the field is rejected. A brief that
-ends otherwise passes its own `-RequirePattern`.
+The default `-RequirePattern`, for every worker, accepts a line that starts
+with the status field `Result state: passed` or `Result state: findings`,
+the line the prompt footer below and the review templates ask for:
+case-insensitive, plain, `**Result state:** findings`, or bold up to a
+closing `**` (`**Result state: findings**`,
+`**Result state: findings — 2 blocking**`), then the line's end or
+whitespace and any note (`**Result state: findings** — 1 blocking`). An
+unmatched `**`, a quote (`> Result state: ...`), `passed-over` or prose that
+only mentions the field is rejected. A brief that ends otherwise passes its
+own `-RequirePattern`.
 
 What the stage session does for each state. The start check, `Wait-Worker.ps1`
 and `Get-WorkerStatus.ps1` all use this table; a start check that says
@@ -68,8 +80,11 @@ and `Get-WorkerStatus.ps1` all use this table; a start check that says
 | `running` | Wait. A quiet log alone is not a stall (`LogIdleS` only shows it) |
 | `done` | Read the `-o` file, never the log; it counts as a review |
 | `invalid` | Malformed result, not an execution failure: read the `-o` file, tell the Lead; no silent retry |
-| `failed` (crash or launch failure, see `Reason`), `stalled`, `overdue` | Execution failure: stop the run. Each review round has at most one retry, whatever failed: a failed launch and the stall of its retry together use that one retry. If the round's retry is unused, first write it in the plan's review line (so it survives an interruption), fix the cause when known (`stalled`: for example an open stdin), then start once more under a new run name; the retry counts no review. If the retry is used: tell the Lead with the log path |
-| `stopped` | Closed by `Stop-Worker.ps1`; tell the Lead unless the stage session stopped it to retry |
+| `failed` (crash or launch failure, see `Reason`), `stalled`, `overdue` | Execution failure: stop the run, then read its row again. If `Result` (or the state) is now `done` or `invalid`, the worker finished meanwhile: handle it as that state, not as a failure. Retry only if it is still an execution failure and the stop left `cleanup: confirmed` (or the run ended on its own); with `unconfirmed`, do not retry: keep the claim and send the Lead `cleanup pending` (SKILL.md, Report). Each review round has at most one retry, whatever failed: a failed launch and the stall of its retry together use that one retry. If the round's retry is unused, first write it in the plan's review line (so it survives an interruption), fix the cause when known (`stalled`: for example an open stdin), then start once more under a new run name; the retry counts no review. If the retry is used: tell the Lead with the log path |
+| `stopped` | Closed by `Stop-Worker.ps1`. `Result: done` or `invalid`: the worker finished before the stop landed; handle it as that state. Otherwise tell the Lead unless the stage session stopped it to retry. `Cleanup: unconfirmed`: cleanup is not confirmed (Known Limits) |
+| `stopping` | A stop is in progress: wait. `Reason: stop interrupted`: run `Stop-Worker.ps1` again; it marks the run `stopped`, `cleanup: unconfirmed`. `Reason: stop overdue`: its Stop process is wedged; start no second stop: send the Lead `cleanup pending` |
+| `busy` | The record stayed locked; the run's state is unknown: do not retry, check `Get-WorkerStatus.ps1` again. If it stays busy, tell the Lead |
+| `unreadable` | The record is damaged and its PID may be lost: send the Lead `cleanup pending`; no retry until the Lead confirms the cleanup (Known Limits) |
 
 "Stop" is `& <skill>/scripts/Stop-Worker.ps1 -Name <name>`; report what it
 stopped.
@@ -84,9 +99,24 @@ Do not use `wt` for workers: its PID is the terminal's, not the worker's.
 
 ## Known Limits
 
-- A dead runner or a `stopped` record does not prove that every descendant
-  process is gone (no Windows job object): keep the claim until cleanup is
-  confirmed, for example no `codex.exe` left with the worker's workdir.
+- Cleanup is confirmed only as far as `Stop-Worker.ps1` can see: the
+  runner's process tree at the stop. A runner that died without a result, or
+  a child that left the tree, is not covered (no Windows job object): with
+  `cleanup: unconfirmed`, `stop overdue`, `unreadable`, or a run `failed`
+  with `runner gone`, keep the claim until a check finds no `codex.exe` left
+  with the worker's workdir (stopping any it finds). The Lead then writes a
+  cleanup receipt in STATUS.md (run name, the record's text or, if
+  unreadable, that fact, its `Get-FileHash`, and what the check found) and
+  only after that runs `Stop-Worker.ps1 -Name <run> -ClearHash <hash>`,
+  which deletes exactly that record and frees the name; this one route
+  covers new, old and unreadable records. A `result` of `done` or `invalid`
+  in the receipt is handled as that state (state table) before any retry. A
+  replacement Lead finishes the handoff from the receipt.
+- `Stop-Worker.ps1` inspects one process snapshot: a descendant created
+  after the snapshot, or outside the runner's tree, needs the check above.
+- Scripts of different versions do not share their locking: replace the
+  scripts (deploy) only while no run in the registry is `starting`,
+  `running` or `stopping`.
 - The runner's `.cmd` file and command line use the Windows default code
   page, so a path with non-ASCII characters may fail before the worker starts.
 

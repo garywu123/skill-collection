@@ -131,9 +131,10 @@ the stage directly.
   it from the claim (the child's id) or the host's session list, does the
   model and effort check itself, writes `active:` and messages the child, and
   asks the user when neither shows the child. One
-  stage session runs at a time; the Lead does not touch the checkout while it
-  runs. The handoff is files and git only, so any host that can start a
-  session or a CLI can be the Lead.
+  stage session runs at a time; while it runs the Lead touches nothing in
+  the checkout except STATUS.md, which only the Lead writes. The handoff is
+  files and git only, so any host that can start a session or a CLI can be
+  the Lead.
 - **Stages and context budget.** Plan and delivery are separate sessions.
   A delivery session works through plan steps until its context passes
   `limits.context_budget_k` (default 350K), then finishes the current step,
@@ -150,8 +151,9 @@ the stage directly.
 - **Continuation.** On `incomplete`, once the matching report exists and the
   claim is released, the Lead starts the next session of the same item and
   stage from the plan without asking; that is not a next stage. It asks the
-  user only for `blocked`, `failed` after the allowed retry, a decision the
-  sources lack, or a review limit reached with open fixes.
+  user only for `blocked`, `failed` after the allowed retry, a question the
+  stage session routed to it (Questions), or a review limit reached with open
+  fixes.
 - **Context guard.** On a Claude Code host the project installs
   [scripts/context_guard.py](scripts/context_guard.py) as a `PostToolUse`
   hook; it reads both limits from the project config, reads the context size
@@ -193,24 +195,47 @@ the stage directly.
   before starting it; a checkpoint commit carries the plan's current
   position, then `last_checkpoint` names that SHA. A stage session that ends
   a turn while the claim still names it is still running (it may wait on a
-  reviewer): the Lead waits for its report and starts nothing else. A claim
-  whose session has ended but whose report file (same session id) exists
-  belongs to a finished run: the Lead deletes the claim and uses the report.
-  Any other claim whose session has ended belongs to an interrupted run: stop its live
-  workers with `Stop-Worker.ps1` (a run already `done` needs no stop),
-  reconcile commits after `last_checkpoint` and the named run records with
-  the plan's position and review lines, then recover from the claim, the
-  plan, git history and the dirty diff.
-- **Questions.** A question the sources do not answer is written in the plan
-  and sent to the Lead (the host's session messaging, or the report); the
-  Lead asks the user. The stage session first finishes every step that does
-  not depend on it. The item is blocked only when no such step is left.
+  reviewer or on the user's answer): the Lead waits for its report and
+  starts nothing else. On a `cleanup pending` message (Report) the Lead
+  writes it in STATUS.md, checks for the run's processes and stops any it
+  finds, writes the cleanup receipt and clears that run record (cli.md,
+  Known Limits), then tells the stage session to finish its closeout or its
+  retry, handling any result the receipt shows first; a replacement Lead
+  continues from the receipt. A claim whose session has ended but whose
+  report file (same session id) exists belongs to a finished run: the Lead
+  deletes the claim and uses the report. Any other claim whose session has
+  ended belongs to an interrupted run (a pending cleanup or an open Question
+  included): stop its live workers with `Stop-Worker.ps1` (a run already
+  `done` needs no stop), reconcile commits after `last_checkpoint` and the
+  named run records with the plan's position and review lines, then recover
+  from the claim, the plan, git history and the dirty diff.
+- **Questions.** A rule or value the sources do not give is a Question in
+  the plan, citing the sources checked and with a concrete example, never a
+  Decision. The stage session first finishes every step that does not depend
+  on it, then asks the user directly in its own session and waits for the
+  answer, claim in place. It writes the user's answer into the document that
+  owns it, commits it, closes the plan's Question with that commit, and sends
+  the Lead one line through the host's session messaging (for example `F33 Q1
+  decided by the user, see <sha>`); the Lead records it in STATUS.md. Two
+  kinds go to the Lead instead, who asks the user and answers the stage
+  session: a question that crosses items or changes the delivery map (scope,
+  order, impact on delivered work), and one that changes authorization (an
+  extra review round, waiving review for `done-unreviewed`, a push); the
+  Lead records each such question and its answer in STATUS.md by item and
+  question id (`F33 Q2`). The plan's Question says whom the session asked
+  (the user or the Lead). Past the context budget it does not wait: it
+  returns `incomplete` with the Question open, and the next session of the
+  item asks the user again or, for a Lead question, takes the answer from
+  STATUS.md or waits for it there.
 - **Report.** A small structured report; details stay in the plan and git,
   which survive the session and travel to other machines (`.stage-team/` may
   be excluded from git). To end, the stage session confirms each worker it
-  started is final and no process of it is left (cli.md, Known Limits; if
-  cleanup cannot be confirmed it keeps the claim and reports the worker),
-  writes the report to `.stage-team/reports/<item>-<stage>-<session
+  started is final and no process of it is left (cli.md, Known Limits). If
+  it cannot confirm that, it keeps the claim, writes no report file, sends
+  the Lead a `cleanup pending` message naming the run and what is left, and
+  waits for the Lead (Claim), so a report file always means confirmed
+  cleanup. Otherwise it writes the report
+  to `.stage-team/reports/<item>-<stage>-<session
   id>.yaml` (UTF-8, written to a temporary name and renamed), deletes the
   claim, then returns the same text. The Lead reads the report that matches
   the item, stage and child id it started, never just the newest file, and

@@ -4,47 +4,46 @@ Runs the codex command of one run record; started by Start-Worker.ps1.
 
 .DESCRIPTION
 Runs `codex exec` through cmd.exe with stdin from NUL, so Codex never waits
-for input. Output goes to the window and to the log. It owns the record after
-the launch: under the run's named mutex it re-reads the record and, only if it
-is still starting, carries -StartId and is not past start_deadline_utc,
-records its own PID, the PID's start time and running. Otherwise (stopped,
-replaced by a newer start, already a launch failure) or if that write fails,
-it exits 1 without launching codex. At exit, again under the mutex, it writes
-the exit code, the session id and the final state (done, invalid or failed).
+for input. Output goes to the window and to the log. It writes the record only
+while the record carries its -StartId. Under the record's lock it re-reads the
+record and, only if it is still starting, carries -StartId and is not past
+start_deadline_utc, records its own PID, the PID's start time and running.
+Otherwise (stopped, replaced by a newer start, already a launch failure) or if
+that write fails, it exits 1 without launching codex. At exit, under the lock
+again and only if the record still carries -StartId, it writes the exit code,
+the session id and its result (done, invalid or failed); the result becomes
+the state unless Stop-Worker.ps1 has marked the run stopping or stopped, whose
+state it keeps. It waits up to 5 minutes for that lock, since holders keep it
+only for one read-change-write.
 #>
 param(
     [Parameter(Mandatory)] [string] $RunFile,
     [Parameter(Mandatory)] [string] $StartId
 )
 
-function Enter-RunLock([string] $RunName) {
-    # One named mutex per run name serializes every read-change-write of its record.
-    $m = New-Object Threading.Mutex($false, "stage-team-run-$RunName")
-    try { if (-not $m.WaitOne(30000)) { throw "The record of run '$RunName' stayed locked for 30 s." } }
-    catch [Threading.AbandonedMutexException] { }  # its last holder died; the mutex is ours now
-    $m
-}
+. (Join-Path $PSScriptRoot 'RunRecord.ps1')
 
 $runName = [IO.Path]::GetFileNameWithoutExtension($RunFile)
 $host.UI.RawUI.WindowTitle = "stage-team: $runName"
 
 $registered = $false
-$lock = Enter-RunLock $runName
 try {
-    $run = Get-Content $RunFile -Raw -ErrorAction Stop | ConvertFrom-Json
-    $expired = $run.start_deadline_utc -and
-        [datetime]::Parse($run.start_deadline_utc).ToUniversalTime() -lt (Get-Date).ToUniversalTime()
-    if ($run.state -eq 'starting' -and $run.start_id -eq $StartId -and -not $expired) {
-        # PID plus process start time identify the runner, so a reused PID is never taken for it.
-        $run.pid = $PID
-        $run.pid_started_utc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o')
-        $run.state = 'running'
-        $run | ConvertTo-Json | Set-Content $RunFile -Encoding UTF8 -ErrorAction Stop
-        $registered = $true
-    }
+    $lock = Enter-RunLock $RunFile
+    try {
+        $run = Read-RunRecord $RunFile
+        $deadline = if ($run) { ConvertTo-UtcTime $run.start_deadline_utc }
+        $expired = $deadline -and $deadline -lt (Get-Date).ToUniversalTime()
+        if ($run -and $run.state -eq 'starting' -and $run.start_id -eq $StartId -and -not $expired) {
+            $run.pid = $PID
+            $run.pid_started_utc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o')
+            $run.state = 'running'
+            Write-RunRecord $run $RunFile
+            $registered = $true
+        }
+    } finally { $lock.Dispose() }
 } catch {
     Write-Warning "Run '$runName' not registered: $($_.Exception.Message)"
-} finally { $lock.ReleaseMutex() }
+}
 # An unregistered runner never launches codex: no untracked worker.
 if (-not $registered) { exit 1 }
 
@@ -62,23 +61,32 @@ cmd.exe /d /c "`"$cmdFile`"" | ForEach-Object {
 }
 $code = $LASTEXITCODE
 
-$lock = Enter-RunLock $runName
+# Judge the result before taking the lock, so the lock is held for the write only.
+$sid = Select-String -Path $run.log -Pattern 'session id:\s*(\S+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+$hasOut = (Test-Path $run.out) -and ((Get-Item $run.out).Length -gt 0)
+$result = if ($code -ne 0 -or -not $hasOut) { 'failed' }
+    elseif ($run.require_pattern -and -not (Select-String -Path $run.out -Pattern $run.require_pattern -Quiet)) {
+        'invalid'  # exit 0 with an answer that lacks the required report shape is not a result
+    } else { 'done' }
+
+$ours = $false
+$lock = Enter-RunLock $RunFile 300
 try {
-    $run = Get-Content $RunFile -Raw | ConvertFrom-Json
-    $sid = Select-String -Path $run.log -Pattern 'session id:\s*(\S+)' -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($sid) { $run.session_id = $sid.Matches[0].Groups[1].Value }
-    $hasOut = (Test-Path $run.out) -and ((Get-Item $run.out).Length -gt 0)
-    $run.exit_code = $code
-    if ($run.state -eq 'stopped') {
-        # Stop-Worker.ps1 already closed this run; keep its state.
-    } elseif ($code -ne 0 -or -not $hasOut) {
-        $run.state = 'failed'
-    } elseif ($run.require_pattern -and -not (Select-String -Path $run.out -Pattern $run.require_pattern -Quiet)) {
-        # Exit 0 with an answer that lacks the required report shape is not a result.
-        $run.state = 'invalid'
-    } else {
-        $run.state = 'done'
+    $now = Read-RunRecord $RunFile
+    $ours = $now -and $now.start_id -eq $StartId
+    if ($ours) {
+        if ($sid) { Set-RunField $now 'session_id' $sid.Matches[0].Groups[1].Value }
+        Set-RunField $now 'exit_code' $code
+        Set-RunField $now 'result' $result
+        if ($now.state -notin 'stopping', 'stopped') {
+            $now.state = $result
+            Set-RunField $now 'finished_utc' (Get-Date).ToUniversalTime().ToString('o')
+        }
+        Write-RunRecord $now $RunFile
     }
-    $run.finished_utc = (Get-Date).ToUniversalTime().ToString('o')
-    $run | ConvertTo-Json | Set-Content $RunFile -Encoding UTF8
-} finally { $lock.ReleaseMutex() }
+} finally { $lock.Dispose() }
+if (-not $ours) {
+    # The name now belongs to another start (or the record was removed): not ours to write.
+    Write-Warning "Run '$runName' no longer carries this start; its record is left unchanged."
+    exit 1
+}
