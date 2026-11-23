@@ -9,7 +9,9 @@ Limits (thousands of tokens) come from `limits.context_budget_k` and
 `limits.context_hard_k` in the project config (default `.stage-team/config.yaml`
 under the hook's cwd), so the config is the only place to change them.
 Only direct children of a top-level block `limits:` count, and each value must
-be a positive integer. `--soft`/`--hard` override the config. A missing,
+be a positive integer. The `limits` block and both keys are optional: when
+absent, the defaults apply silently. The config is read as UTF-8 with or
+without a BOM. `--soft`/`--hard` override the config. A missing,
 unreadable or malformed config, or soft >= hard, falls back to the defaults
 350/450; that is written to stderr and appended to any warning. The state
 file is best effort and the hook always exits 0, so it never blocks a tool call.
@@ -39,7 +41,9 @@ SOFT_TEXT = (
 HARD_TEXT = (
     "[context_guard] This session's context is {k}K tokens, past the hard limit of {hard}K. "
     "Stop starting new work now: commit what is done, write the unfinished work in the plan, "
-    "and return the report with result: incomplete (any other session: tell the user)."
+    "wait for or stop (Stop-Worker.ps1) every worker still running and keep the claim if their "
+    "cleanup cannot be confirmed, then return the report with result: incomplete "
+    "(any other session: tell the user)."
 )
 
 
@@ -74,7 +78,7 @@ def config_limits(path):
     """
     try:
         with open(path, "rb") as f:
-            text = f.read().decode("utf-8")
+            text = f.read().decode("utf-8-sig")  # a BOM must not hide a first-line `limits:`
     except FileNotFoundError:
         return {}, f"no config at {path}"
     except (OSError, UnicodeDecodeError) as e:

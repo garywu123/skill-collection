@@ -60,14 +60,15 @@ writable.
    Lead never writes it from knowledge the user has not given.
 5. **Start through the scripts, close what you open.** Every CLI worker is
    started with `scripts/Start-Worker.ps1`, never by a direct or background
-   `codex exec` (an open stdin makes Codex wait silently). Its start check must
-   say `running` or `done`; anything else goes to the user at once.
+   `codex exec` (an open stdin makes Codex wait silently). The start check and
+   every later state are handled as the state table in
+   [references/cli.md](references/cli.md) says, including the one retry.
    `scripts/Get-WorkerStatus.ps1` is the only progress source, and
-   `scripts/Wait-Worker.ps1` (run in the background) the way to wait. An `invalid` run
-   (exit 0 but a malformed answer) is reported, not retried silently. Close
+   `scripts/Wait-Worker.ps1` (run in the background) the way to wait. Close
    workers with `scripts/Stop-Worker.ps1` (whole process tree, PID checked
-   against its start time) when the stage ends, fails, or is cancelled. The
-   report lists what was closed.
+   against its start time) when the stage ends, fails, or is cancelled, and
+   confirm no process of the run is left (cli.md, Known Limits). The report
+   lists what was closed.
 6. **Results have a state:** `done-reviewed`, `done-unreviewed` (with who waived
    review and their words, or `waiver: pending` until the user answers),
    `incomplete`, or `failed`. Analysis conclusions are
@@ -123,10 +124,13 @@ the stage directly.
   [assets/stage-session.template.md](assets/stage-session.template.md). Then
   it reads the child's actual model and effort back: a match replaces the
   pending line with `active: <child id>` and the Lead tells the child to
-  proceed; a mismatch stops the child and goes to the user. The pending line
-  stays until the host confirms a failure or STATUS.md records the child; a
-  new Lead resolves it from the claim (the child's id) or the host's session
-  list, and asks the user when neither shows the child. One
+  proceed; a mismatch stops the child and goes to the user. The verified
+  `active:` line is the durable go-ahead: a waiting child proceeds on the
+  Lead's message or on finding that line. The pending line stays until the
+  host confirms a failure or STATUS.md records the child; a new Lead resolves
+  it from the claim (the child's id) or the host's session list, does the
+  model and effort check itself, writes `active:` and messages the child, and
+  asks the user when neither shows the child. One
   stage session runs at a time; the Lead does not touch the checkout while it
   runs. The handoff is files and git only, so any host that can start a
   session or a CLI can be the Lead.
@@ -172,7 +176,8 @@ the stage directly.
 - **Review count.** `limits.max_reviews` counts completed reviews. A retry
   after an execution failure (crash, hang, timeout) does not count. After
   each completed round the plan gets one line per lens: run name, reviewed
-  SHA, completed count, retries used, open findings, next action. A new
+  SHA, completed count, retries used (a retry is written there before it
+  starts), open findings, next action. A new
   session continues from that line and keeps the counts. A fix made after the
   last allowed review is committed and reported `done-unreviewed` with the
   open fix named and `waiver: pending`; the Lead asks the user to waive it or
@@ -182,7 +187,8 @@ the stage directly.
   the claim file (`claim_path`) before any edit or worker: item, stage,
   branch, the item's base SHA (kept across sessions of the item), its own
   session id, start time, the brief's and plan's repo-relative paths, last
-  checkpoint, worker run names. It waits for the Lead's go-ahead before
+  checkpoint, worker run names. It waits for the Lead's go-ahead (its message,
+  or `active: <own id>` in STATUS.md) before
   editing project files or starting workers. It adds a worker's run name
   before starting it; a checkpoint commit carries the plan's current
   position, then `last_checkpoint` names that SHA. A stage session that ends
@@ -201,8 +207,10 @@ the stage directly.
   not depend on it. The item is blocked only when no such step is left.
 - **Report.** A small structured report; details stay in the plan and git,
   which survive the session and travel to other machines (`.stage-team/` may
-  be excluded from git). To end, the stage session confirms its workers are
-  final, writes the report to `.stage-team/reports/<item>-<stage>-<session
+  be excluded from git). To end, the stage session confirms each worker it
+  started is final and no process of it is left (cli.md, Known Limits; if
+  cleanup cannot be confirmed it keeps the claim and reports the worker),
+  writes the report to `.stage-team/reports/<item>-<stage>-<session
   id>.yaml` (UTF-8, written to a temporary name and renamed), deletes the
   claim, then returns the same text. The Lead reads the report that matches
   the item, stage and child id it started, never just the newest file, and
