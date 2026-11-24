@@ -1,5 +1,7 @@
 # Cross-agent 使用教程：从重构计划到交付
 
+> **历史文档。** `cross-agent` 已不再部署和维护，本文只作记录，其中的部署和启动步骤不要再照做。单次找其他模型咨询或评审用 [`cli-worker`](../cli-worker/SKILL.md)；正式开发（Feature 的 plan、delivery 和独立 review）用 [`stage-team`](../stage-team/SKILL.md)。
+
 本教程以一个小型 Python 项目为例：你在 Codex 对话里调用 Orch，让 Claude Code 写重构计划，Codex 独立评审，通过后再由新的 Claude 会话实现、新的 Codex 会话评审。你主要管理目标、边界和必要决策，不必手动转发两边的对话。
 
 本文是操作教程，不是新的流程规范。行为以 [Cross-agent Skill](../cross-agent/SKILL.md) 为准；生命周期文档的职责见 [Coding 集合说明](../README.md)。

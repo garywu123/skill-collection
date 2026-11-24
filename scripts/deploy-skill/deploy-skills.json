@@ -88,6 +88,10 @@
             "name": "document-simplification"
         },
         {
+            "source": "skills/coding/cli-worker",
+            "name": "cli-worker"
+        },
+        {
             "source": "skills/coding/stage-team",
             "name": "stage-team"
         },

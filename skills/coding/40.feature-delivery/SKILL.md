@@ -81,15 +81,22 @@ small Feature needs no additional execution table. Reassess a proposed split
 when evidence invalidates its boundaries; update the same Plan within its scope
 and report a product or design conflict instead of silently expanding the Feature.
 
-Under an orchestrator such as the stage-team Lead, finish one planned segment
-and its focused checks before returning a checkpoint when more authorized work
-remains, as text, not as a report file. The summary
+An orchestrator runs this Skill in one of two modes; its brief says which.
+As a **subagent** (for example stage-team with `delegation: subagent`), finish
+one planned segment and its focused checks before returning a checkpoint when
+more authorized work remains, as text, not as a report file. The summary
 must state the segment completed, actual acceptance/check evidence, changed
 areas and stable contracts, next unfinished segment, and relevant limitations.
 Use empty questions/outcomes and null blocker. This hands off to the same or a
 new executor session, as the orchestrator decides; it is not
 completion, an independent review pass, or a new revision. Do not checkpoint
-trivial work just to create sessions.
+trivial work just to create sessions. As a **stage session** (stage-team with
+`delegation: session`), the session is the writer its brief names: it works
+through Steps until the Plan's checks or its context budget end the session,
+commits each checkpoint as the brief allows, and ends with the report file
+the brief names; it returns no per-segment text checkpoint. Whether it also
+closes the item (row `verified`, Plan retired) is the brief's call; in
+stage-team a later general review session closes it.
 
 At every segment boundary and before any checkpoint, update the Plan's current
 position: completed and next segment, remaining checks, and material blockers.
@@ -100,10 +107,11 @@ short reason and recoverable source; preserve unique evidence instead of
 repeating the conversation or every earlier result.
 
 Commit only with explicit authorization from the user's request or a project
-rule; this Skill grants none. Under an orchestrator, never commit: it
-owns commits, so record the real checks and next work and
-return the checkpoint or result. When directly invoked with authorization,
-commit each finished segment before the next: stage only its own paths,
+rule; this Skill grants none. As an orchestrator's subagent, never commit:
+the orchestrator owns commits, so record the real checks and next work and
+return the checkpoint or result. A stage session, or a direct invocation,
+with authorization commits each finished segment before the next: stage only
+its own paths,
 preserve unrelated, staged and private files, never amend, push, reset or make
 an empty commit unless asked, and name the Feature, segment and actual outcome
 without implying `verified` before every gate passes. A failed segment may be
@@ -161,9 +169,11 @@ is readiness for that gate, not final acceptance. Record your own results, leave
 the gate row `not run`, keep both statuses `in_progress`, and report readiness.
 Set `verified` only after every selected gate has passed against the final
 relevant revision; that write, with the Plan retirement in Delivery Loop step
-6, belongs to the executor in a later call or to a narrow finalization step the
-requester authorizes, never to a read-only Reviewer, and it permits no further
-repair. Orchestrator acceptance of
+6, belongs to the writer that finalizes: the orchestrator when this Skill runs
+as its subagent, the stage session its brief names (in stage-team, the general
+review session) in session mode, otherwise the executor in a later call or a
+narrow finalization step the requester authorizes; never a read-only
+Reviewer, and it permits no further repair. Orchestrator acceptance of
 an unfinished review is not an independent pass. Without a selected gate, the completion path below applies.
 
 ## Standalone Validation
@@ -274,7 +284,7 @@ decision owner's document.
    once every durable decision is placed, retire the Plan: delete it and its detail folder, point the Map row and any
    link that named the Plan at the verifying revision, and leave the Plan's
    content to git history. Within a selected gate, this retirement is the
-   Orchestrator's finalization edit after the gate passes. For a Change Plan,
+   finalizing writer's edit after the gate passes (Status). For a Change Plan,
    its own row in the plan index or review document takes that link. When the
    Plan's Sources name review items, check them off in the review checklist
    as `done in <revision>`. When that leaves every item of that review

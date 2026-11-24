@@ -4,7 +4,7 @@ Waits until one registered CLI worker needs attention, then prints its row.
 
 .DESCRIPTION
 Polls Get-WorkerStatus.ps1 every -PollSeconds and returns when the run is in a
-final state (done, failed, invalid, stopped) or needs the Lead's action
+final state (done, failed, invalid, stopped) or needs the caller's action
 (stalled, overdue, an interrupted stop, unreadable). It keeps waiting on a
 starting run until its start_deadline_utc (past it without a runner PID it
 returns as failed, launch failed), on a stop in progress (until it is
@@ -16,7 +16,7 @@ ending a turn, so the host wakes the session when it returns. It never stops a
 worker.
 
 .EXAMPLE
-.\Wait-Worker.ps1 -Name F32a-plan-review-1
+.\Wait-Worker.ps1 -Name design-consult-1
 #>
 [CmdletBinding()]
 param(

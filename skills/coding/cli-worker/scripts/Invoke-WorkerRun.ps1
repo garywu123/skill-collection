@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
-Runs the codex command of one run record; started by Start-Worker.ps1.
+Runs the CLI command of one run record; started by Start-Worker.ps1.
 
 .DESCRIPTION
-Runs `codex exec` through cmd.exe with stdin from NUL, so Codex never waits
-for input. Output goes to the window and to the log. It writes the record only
+Runs the record's CLI (its tool and args) through cmd.exe with stdin from
+NUL, so the CLI never waits for input. Output goes to the window and to the log. It writes the record only
 while the record carries its -StartId. Under the record's lock it re-reads the
 record and, only if it is still starting, carries -StartId and is not past
 start_deadline_utc, records its own PID, the PID's start time and running.
 Otherwise (stopped, replaced by a newer start, already a launch failure) or if
-that write fails, it exits 1 without launching codex. At exit, under the lock
+that write fails, it exits 1 without launching the CLI. At exit, under the lock
 again and only if the record still carries -StartId, it writes the exit code,
 the session id and its result (done, invalid or failed); the result becomes
 the state unless Stop-Worker.ps1 has marked the run stopping or stopped, whose
@@ -24,7 +24,7 @@ param(
 . (Join-Path $PSScriptRoot 'RunRecord.ps1')
 
 $runName = [IO.Path]::GetFileNameWithoutExtension($RunFile)
-$host.UI.RawUI.WindowTitle = "stage-team: $runName"
+$host.UI.RawUI.WindowTitle = "cli-worker: $runName"
 
 $registered = $false
 try {
@@ -44,13 +44,13 @@ try {
 } catch {
     Write-Warning "Run '$runName' not registered: $($_.Exception.Message)"
 }
-# An unregistered runner never launches codex: no untracked worker.
+# An unregistered runner never launches the CLI: no untracked worker.
 if (-not $registered) { exit 1 }
 
 function ConvertTo-CmdArg([string] $a) {
     if ($a -match '[\s"&|<>^]') { '"' + ($a -replace '"', '\"') + '"' } else { $a }
 }
-$line = 'codex ' + (($run.args | ForEach-Object { ConvertTo-CmdArg $_ }) -join ' ') + ' < NUL 2>&1'
+$line = "$($run.tool) " + (($run.args | ForEach-Object { ConvertTo-CmdArg $_ }) -join ' ') + ' < NUL 2>&1'
 # A .cmd file keeps the quoting exact; passing the line to cmd.exe directly re-quotes it.
 $cmdFile = [IO.Path]::ChangeExtension($run.log, '.cmd')
 Set-Content -Path $cmdFile -Value "@echo off`r`n$line" -Encoding Default
@@ -62,7 +62,9 @@ cmd.exe /d /c "`"$cmdFile`"" | ForEach-Object {
 $code = $LASTEXITCODE
 
 # Judge the result before taking the lock, so the lock is held for the write only.
-$sid = Select-String -Path $run.log -Pattern 'session id:\s*(\S+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+$sid = if ($run.session_pattern) {
+    Select-String -Path $run.log -Pattern $run.session_pattern -ErrorAction SilentlyContinue | Select-Object -First 1
+}
 $hasOut = (Test-Path $run.out) -and ((Get-Item $run.out).Length -gt 0)
 $result = if ($code -ne 0 -or -not $hasOut) { 'failed' }
     elseif ($run.require_pattern -and -not (Select-String -Path $run.out -Pattern $run.require_pattern -Quiet)) {

@@ -3,7 +3,7 @@
 Run-record helpers, dot-sourced by the worker scripts.
 
 .DESCRIPTION
-A run record is $env:LOCALAPPDATA\stage-team\runs\<name>.json. Every read and
+A run record is $env:LOCALAPPDATA\cli-worker\runs\<name>.json. Every read and
 every read-change-write of a record holds its lock: an exclusive handle on
 <name>.lock beside it. The lock therefore has the file system's identity (any
 casing of the name is one lock), holds across Windows logon sessions of the
@@ -16,7 +16,7 @@ in a live state (running, stopping) without a runner PID and its start time is
 unreadable, never taken as proof that no worker started.
 #>
 
-$RunRegistry = Join-Path $env:LOCALAPPDATA 'stage-team\runs'
+$RunRegistry = Join-Path $env:LOCALAPPDATA 'cli-worker\runs'
 
 function Enter-RunLock([string] $RunFile, [int] $TimeoutSeconds = 30) {
     $lockFile = [IO.Path]::ChangeExtension($RunFile, '.lock')

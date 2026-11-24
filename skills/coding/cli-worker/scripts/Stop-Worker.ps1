@@ -3,13 +3,13 @@
 Stops one registered CLI worker and its whole process tree.
 
 .DESCRIPTION
-Reads $env:LOCALAPPDATA\stage-team\runs\<Name>.json in three phases, so the
+Reads $env:LOCALAPPDATA\cli-worker\runs\<Name>.json in three phases, so the
 record's lock (RunRecord.ps1) is never held during process cleanup and a
 runner finishing meanwhile can still record its result:
 1. Under the lock: a run that already ended keeps its state, and a stop still
    in progress (its Stop-Worker process alive) is left to finish. A runner
    that never registered (no PID) is marked stopped, cleanup confirmed; it
-   then sees stopped and never launches codex. A dead runner that had
+   then sees stopped and never launches the CLI. A dead runner that had
    registered (a crash, or a stop interrupted after its kills) is marked
    stopped, cleanup unconfirmed: its processes can no longer be traced.
    Otherwise the run is marked stopping, with this script's PID and start
@@ -32,7 +32,7 @@ a target whose identity cannot be read is skipped and left for the check.
 
 -ClearHash <SHA256> is for after a manual check found no process of the run
 left (cleanup unconfirmed, stop overdue, a lost runner, an unreadable or old
-record): the Lead first copies the record and its Get-FileHash into its
+record): the caller first copies the record and its Get-FileHash into a
 cleanup receipt; under the lock this deletes the record only if its hash is
 still that one and, when readable, its runner is not alive. That frees the
 name.

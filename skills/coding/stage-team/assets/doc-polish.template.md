@@ -4,7 +4,7 @@ You edit wording for a human reader: an engineer or a domain user new to <item>.
 
 - **Documents:** <the documents the item's diff changed, by path, excluding the plan>.
 - **Sources for examples:** the plan's worked examples and tests (<plan path>), fixtures (<paths>), and the documents themselves.
-- **Writable:** only the documents above. Do not edit code, tests, config, the plan or status files. Do not commit; the delivery session reads your diff and commits it.
+- **Writable:** only the documents above. Do not edit code, tests, config, the plan or status files. Do not commit; the review session reads your diff and commits it.
 
 For each document:
 

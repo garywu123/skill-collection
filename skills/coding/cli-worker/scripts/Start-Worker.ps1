@@ -1,12 +1,15 @@
 <#
 .SYNOPSIS
-Starts one Codex CLI worker, registers it, and checks that it really started.
+Starts one CLI worker, registers it, and checks that it really started.
 
 .DESCRIPTION
-Writes a run record to $env:LOCALAPPDATA\stage-team\runs\<Name>.json as
+-Provider selects the CLI; codex (`codex exec`) is the only one so far. A new
+provider is one more branch in the provider switch below: its arguments, the
+answer file it writes, and the log pattern of its session id.
+Writes a run record to $env:LOCALAPPDATA\cli-worker\runs\<Name>.json as
 starting, with a new start_id and start_deadline_utc -StartCheckSeconds ahead
 (at least 30 s), launches Invoke-WorkerRun.ps1 -StartId <start_id> (which runs
-`codex exec` with stdin from NUL), then waits -StartCheckSeconds and reports
+the CLI with stdin from NUL), then waits -StartCheckSeconds and reports
 the state: starting, running, stalled, done or failed. -StartCheckSeconds 0
 reports at once, usually starting.
 After the launch only the runner (its PID, running, its result) and
@@ -20,22 +23,30 @@ over a record whose processes may still run. After a manual check finds no
 process of the run left, Stop-Worker.ps1 -ClearHash frees the name.
 A worker that has not written its log, or waits on stdin, is reported stalled.
 An old -o file or log that cannot be deleted stops the start.
+Logs and the answer file go to -LogDir, by default $env:TEMP\cli-worker\logs,
+outside any repository; never under $env:LOCALAPPDATA, which a packaged host
+redirects into a reparse point that Codex refuses for -o. -SkipGitRepoCheck
+lets the worker run in a folder that is not a Git repository.
 
 .EXAMPLE
 .\Start-Worker.ps1 -Name astra-review-r1 -WorkDir D:\repo -PromptFile D:\tmp\brief.md `
-  -Sandbox read-only -Model gpt-6.2-astra -Effort high -LogDir D:\repo\.stage-team\logs
+  -Sandbox read-only -Model gpt-6.2-astra -Effort high
+.\Start-Worker.ps1 -Name notebook-consult-1 -WorkDir D:\notes -PromptFile D:\tmp\ask.md `
+  -Model gpt-6-astra -SkipGitRepoCheck
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [ValidatePattern('^[A-Za-z0-9._-]+$')] [string] $Name,
     [Parameter(Mandatory)] [string] $WorkDir,
     [Parameter(Mandatory)] [string] $PromptFile,
+    [ValidateSet('codex')] [string] $Provider = 'codex',
     [ValidateSet('read-only', 'workspace-write')] [string] $Sandbox = 'read-only',
     [string] $Model,
     [string] $Effort,
     [string[]] $AddDir = @(),
+    [switch] $SkipGitRepoCheck,
     [ValidateSet('window', 'log')] [string] $Visibility = 'window',
-    [string] $LogDir = (Join-Path $WorkDir '.stage-team\logs'),
+    [string] $LogDir = (Join-Path $env:TEMP 'cli-worker\logs'),
     [int] $TimeoutMinutes = 30,
     [int] $StartCheckSeconds = 45,
     # A done run's -o file must match this (case-insensitive regex, checked per line), else
@@ -53,13 +64,20 @@ New-Item -ItemType Directory -Force $RunRegistry, $LogDir | Out-Null
 $runFile = Join-Path $RunRegistry "$Name.json"
 if (-not (Test-Path $PromptFile)) { throw "Prompt file not found: $PromptFile" }
 
-$codexArgs = @('exec', '-C', (Resolve-Path $WorkDir).Path, '-s', $Sandbox)
-if ($Model)  { $codexArgs += @('-m', $Model) }
-if ($Effort) { $codexArgs += @('-c', "model_reasoning_effort=$Effort") }
-foreach ($d in $AddDir) { $codexArgs += @('--add-dir', $d) }
 $out = Join-Path $LogDir "$Name.out.md"
 $log = Join-Path $LogDir "$Name.log"
-$codexArgs += @('-o', $out, "Read and follow the brief at $((Resolve-Path $PromptFile).Path)")
+$ask = "Read and follow the brief at $((Resolve-Path $PromptFile).Path)"
+switch ($Provider) {
+    'codex' {
+        $cliArgs = @('exec', '-C', (Resolve-Path $WorkDir).Path, '-s', $Sandbox)
+        if ($Model)  { $cliArgs += @('-m', $Model) }
+        if ($Effort) { $cliArgs += @('-c', "model_reasoning_effort=$Effort") }
+        foreach ($d in $AddDir) { $cliArgs += @('--add-dir', $d) }
+        if ($SkipGitRepoCheck) { $cliArgs += '--skip-git-repo-check' }
+        $cliArgs += @('-o', $out, $ask)
+        $sessionPattern = 'session id:\s*(\S+)'
+    }
+}
 $startId = [guid]::NewGuid().ToString('N')
 
 $lock = Enter-RunLock $runFile
@@ -95,8 +113,8 @@ try {
     }
 
     $run = [ordered]@{
-        name = $Name; tool = 'codex'; model = $Model; effort = $Effort; sandbox = $Sandbox
-        workdir = $WorkDir; prompt_file = $PromptFile; args = $codexArgs
+        name = $Name; tool = $Provider; model = $Model; effort = $Effort; sandbox = $Sandbox
+        workdir = $WorkDir; prompt_file = $PromptFile; args = $cliArgs; session_pattern = $sessionPattern
         log = $log; out = $out; pid = $null; pid_started_utc = $null; state = 'starting'
         exit_code = $null; result = $null; cleanup = $null
         require_pattern = $RequirePattern; start_id = $startId

@@ -1,10 +1,16 @@
 ---
 name: cross-agent
-description: "Act as the user's PM-style Orchestrator for bounded expert exploration, design, roadmap, refactor planning and execution, or selected Features. Use when the user asks for cross-agent or Orch, or a bounded task benefits from coordinated Producer and independent Reviewer stages. Support direct Claude expert discussion into production, explicit review opt-out, and retained discussion evidence. Explicit initiate requests create repo-local configuration and check Codex CLI freshness without starting workers. Do not invent scope, bypass a human gate, or use for a small direct edit or ordinary one-pass review."
-disable-model-invocation: false
+description: "Historical, not deployed; use cli-worker for a one-off consult or review by another model and stage-team for formal development. Act as the user's PM-style Orchestrator for bounded expert exploration, design, roadmap, refactor planning and execution, or selected Features. Use when the user asks for cross-agent or Orch, or a bounded task benefits from coordinated Producer and independent Reviewer stages. Support direct Claude expert discussion into production, explicit review opt-out, and retained discussion evidence. Explicit initiate requests create repo-local configuration and check Codex CLI freshness without starting workers. Do not invent scope, bypass a human gate, or use for a small direct edit or ordinary one-pass review."
+disable-model-invocation: true
 ---
 
 # Cross-Agent
+
+> **Historical.** This Skill is no longer deployed or maintained. Use
+> [`cli-worker`](../cli-worker/SKILL.md) for one task in another model's CLI and
+> [`stage-team`](../stage-team/SKILL.md) for formal development with
+> independent reviews. Its `.cross-agent/` registry and instructions stay here
+> as a record only.
 
 This session is the PM-style Orchestrator (Orch) of the user's task. Understand
 the outcome, choose the smallest sequence of stages, delegate design,

@@ -3,7 +3,7 @@
 You are a read-only reviewer. Do not edit any file and do not run builds or tests that write to the checkout. Answer in English; cite `path:line` for every claim.
 
 - **Plan:** <plan path>.
-- **Diff:** `git diff <base sha>..<head sha>` (the whole item, all its commits), at revision <head sha>.
+- **Diff:** `git diff <base sha>..<head sha>` (the whole item, all its commits), at revision <head sha>. <In the general review: `git diff <delivery reviewed sha>..<head sha>`, the review session's own edits.>
 - **Sources:** the documents the plan cites.
 - **Checks already run by the writer:** <commands and results>.
 - **Earlier rounds:** <none | path of the previous review and the dispositions>; review fixes since then first.

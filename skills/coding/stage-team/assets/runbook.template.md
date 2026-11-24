@@ -1,0 +1,83 @@
+# Delivery Runbook
+
+How an item of the [delivery map](<map path>) goes from its row to verified
+code. This is the project's delivery contract: steps, done criteria, stop
+points and git rules. Roles, models, review limits and worker time limits live
+in `.stage-team/config.yaml`.
+
+## 0. Mode
+
+Items are delivered on `<branch>` by the stage-team Skill with
+`delegation: <session | subagent>`, one stage at a time. Sessions (or role
+subagents), Leads, the claim, reviewers, questions, recovery and the reports
+follow the stage-team Skill. Project specifics:
+
+- **Top Lead** reads this runbook, the map, `.stage-team/config.yaml` and the
+  status file, and for the first row that is not `verified` starts its
+  Feature Lead (<when the user authorized running the rows in order | on the
+  user's go-ahead>).
+- **Feature Lead** aligns the item's scope with the user, then runs config
+  `sequence`: a plan session, delivery sessions, a general review session.
+- **Writer** of each stage commits on `<branch>` with subjects starting with
+  the item ID (`<ID>: ...`) and keeps the item's status in its map row.
+
+1. **Plan** (plan session). Write the Plan with the `feature-plan` Skill; the
+   row and the Plan stay `planned`. The plan reviewer reviews it read-only.
+   Commit the reviewed Plan (`<ID>: plan ...`).
+2. **Deliver** (delivery sessions). The first one sets the row `in_progress`.
+   Implement the Plan Step by Step with the `feature-delivery` Skill. After
+   each Step: <build command> and the focused tests of the changed code.
+3. **Item checks.** On the final tree: <fast suite>, <doc checks> and every
+   gate the item owns ([Testing Strategy](<testing strategy path>)).
+4. **Correctness review** (delivery session). The correctness lens reviews
+   the whole item diff from the base SHA until no blocking finding is open;
+   the session then reports `done-reviewed` without closing the item.
+5. **General review** (review session). In order: a wording-only polish of
+   the documents the item changed; the complexity lens on the whole item
+   diff (code, design, complexity, over-engineering, document readability);
+   the `simplify` findings the session accepts, with the affected checks
+   rerun; when those edits touch code, tests or config, a correctness round
+   on them. A finding that needs a behavior change goes back to a delivery
+   session.
+6. **Close** (review session). Record in the Plan the models and efforts that
+   ran, the review counts, each finding's disposition and the reviewed SHAs.
+   Set the row `verified` with the commit, retire the Plan, commit, and
+   report.
+
+A review applies to the revision it read: a later edit to code, tests, config
+or an authoritative meaning needs the affected checks and a new review. Three
+kinds of edit do not: the wording-only polish (meaning, values, IDs and links
+unchanged), the accepted `simplify` edits of step 5 and the
+behavior-preserving fixes its correctness round asks for (the affected checks
+and that round cover them), and the closeout bookkeeping of step 6.
+
+## 1. Limits
+
+<project limits not in config, for example the largest item diff; or None.>
+
+## 2. Done
+
+The [Testing Strategy](<testing strategy path>) owns the test rules. An item is
+done when every test its Plan lists exists and passes, the item checks pass,
+and the correctness and general reviews of the final revision have no open
+blocking finding. No session edits a test or this file to make a check pass.
+
+## 3. Stop And Ask
+
+A rule or value the sources do not give is a Question in the Plan, with a
+concrete example; the session that meets it asks the user directly (the
+stage-team Skill's Questions rule). A blocking finding left at the review
+limit, a check that still fails, or a worker still failed after recovery also
+stops the stage.
+
+## 4. Recovery
+
+Pre-authorized only for execution failures (a worker that crashed, timed out
+or returned nothing): stop it and its process tree, inspect its partial work,
+retry once. A malformed result, an unexpected change in the checkout or an
+exhausted review limit is not an execution failure: stop and report.
+
+## 5. Git
+
+- An item's diff is the union of its commits on `<branch>`.
+- No push, merge or rebase without the user.

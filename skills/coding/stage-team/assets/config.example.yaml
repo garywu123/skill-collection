@@ -1,6 +1,6 @@
 schema_version: 1
 visibility: window            # window | log
-log_dir: .stage-team/logs
+log_dir: .stage-team/logs     # passed to cli-worker as -LogDir
 status_path: STATUS.md        # the project status index the Lead maintains
 persona_path: docs/persona.md # optional; from the user's description of their users
 delegation: subagent          # subagent | session (one stage session at a time; see SKILL.md Stage Sessions)
@@ -14,8 +14,8 @@ limits:
   max_steps_per_session: 3    # session mode: only on hosts without the context_guard hook
 
 roles:                        # subagents or stage sessions; pass model and effort explicitly
+  feature-lead: { model: opus, effort: high, brief: "Feature Lead: aligns scope with the user, runs the stage sessions" }   # session mode, two Lead levels
   architect:  { model: opus,   effort: high, brief: "solution architect for this product" }
-  analyst:    { model: opus,   effort: high, brief: "data analysis architect: hypotheses, method, verdicts" }
   programmer: { model: sonnet, effort: high, brief: "implements and tests to the plan" }
 
 executors:                    # named by kind of work, never by model or effort; "self" = the role delegate does the work
@@ -26,8 +26,7 @@ executors:                    # named by kind of work, never by model or effort;
 lenses:
   business:    { executor: design }    # one session plays every role in persona_path
   engineering: { executor: design }    # technical + tests/corner cases + clarity; use general for delivery diffs
-  complexity:  { executor: design }    # finished diff: business and code complexity, over-engineering (before engineering)
-  final:       { executor: design }    # finished item: business and code complexity, unneeded code, docs
+  complexity:  { executor: design }    # general review: code, design, complexity, over-engineering, document readability
 
 stages:                       # skill = logical lifecycle Skill name
   product-brief:       { skill: product-brief,       role: architect,  executor: self, review_lenses: [business] }
@@ -35,12 +34,9 @@ stages:                       # skill = logical lifecycle Skill name
   architecture-design: { skill: architecture-design, role: architect,  executor: self, review_lenses: [business, engineering] }
   feature-map:         { skill: feature-map,         role: architect,  executor: self, review_lenses: [business] }
   feature-plan:        { skill: feature-plan,        role: architect,  executor: self, review_lenses: [business, engineering] }
-  feature-delivery:    { skill: feature-delivery,    role: programmer, executor: self, review_lenses: [complexity, engineering],
-                         doc_polish: { executor: nested } }   # lenses run in this order; optional skill: <writing Skill>
-  feature-final:       { skill: feature-delivery,    role: architect,  executor: self, review_lenses: [final],
-                         doc_polish: { executor: nested } }   # optional skill: <writing Skill>
-  general:             { role: analyst, executor: self, review_lenses: [] }   # brief may override
+  feature-delivery:    { skill: feature-delivery,    role: programmer, executor: self, review_lenses: [engineering] }   # correctness loop; does not close the item
+  feature-review:      { skill: feature-delivery,    role: architect,  executor: self, review_lenses: [complexity],
+                         correctness_lens: engineering,       # one round when the review's own edits touch code, tests or config
+                         doc_polish: { executor: nested } }   # runs first; optional skill: <writing Skill>; closes the item
 
-sequence: [feature-plan, feature-delivery]   # optional: stages the Lead runs per item without asking
-
-sequence: [feature-plan, feature-delivery, feature-final]   # optional: stages the Lead runs per item without asking
+sequence: [feature-plan, feature-delivery, feature-review]   # optional: stages the (Feature) Lead runs per item without asking

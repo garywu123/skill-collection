@@ -3,7 +3,7 @@
 Lists registered CLI workers and their real state.
 
 .DESCRIPTION
-Reads $env:LOCALAPPDATA\stage-team\runs\*.json, each under its lock
+Reads $env:LOCALAPPDATA\cli-worker\runs\*.json, each under its lock
 (RunRecord.ps1), so it never sees a record in the middle of a write. A record
 that exists but cannot be read is reported unreadable, never skipped; one whose
 lock stays busy for 10 s is reported busy (its state is not known yet). A run
@@ -23,8 +23,8 @@ run is confirmed gone, Result what the runner recorded if it finished first).
 stopping means a stop is in progress; with Reason 'stop interrupted' its
 Stop-Worker.ps1 process is gone, with 'stop overdue' it is still alive after
 2 minutes. Stalled, overdue, invalid, a stopping row with a Reason,
-unreadable and an unconfirmed cleanup need the Lead's action. Logs are read with shared access, so a worker writing its log never
-makes this script fail.
+unreadable and an unconfirmed cleanup need the caller's action. Logs are read
+with shared access, so a worker writing its log never makes this script fail.
 
 .EXAMPLE
 .\Get-WorkerStatus.ps1            # every run

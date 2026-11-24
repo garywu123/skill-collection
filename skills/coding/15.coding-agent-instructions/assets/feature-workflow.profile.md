@@ -9,10 +9,13 @@ commit prohibition in `agents.template.md` when inserting the rules below.
 
 ## Rules to Insert
 
-- For user-authorized planned Feature work, use `stage-team` to coordinate
-  `feature-plan` and `feature-delivery`. Planning requires independent review
-  before dependent implementation; a planning-only request stops after planning.
-  Small unrelated edits follow the project's ordinary workflow.
+- Formal Feature work runs under `stage-team` when the user names it or
+  continues a sequence it authorized; it coordinates `feature-plan` and
+  `feature-delivery`. Otherwise those Skills run directly, and a one-off
+  consult or review by another model uses `cli-worker`. Planning requires
+  independent review before dependent implementation; a planning-only request
+  stops after planning. Small unrelated edits follow the project's ordinary
+  workflow.
 - Define each delivery Step as a bounded, independently verifiable segment,
   using `Step 10`, `Step 20`, and so on. Follow the Plan's prerequisites and
   finish with whole-Feature integration and regression checks. Individual TDD
@@ -31,9 +34,11 @@ commit prohibition in `agents.template.md` when inserting the rules below.
 - This project authorizes task-scoped branch creation/switching and local
   commits for the user-authorized work above. Preserve unrelated changes;
   report mixed changes or a switch conflict instead of stashing or discarding
-  them. Under stage-team, only the Lead commits, after workers are stopped, using
-  the owning Skill's path-scoped segment-commit procedure. Direct
-  authorized Delivery follows its own segment-commit procedure.
+  them. Under stage-team, the writer its brief names commits: the Lead with
+  subagent delegation, the stage session with `delegation: session`; either
+  commits only after its workers are stopped, using the owning Skill's
+  path-scoped segment-commit procedure. Direct authorized Delivery follows its
+  own segment-commit procedure.
 - Commit each completed delivery Step before dependent work. Use
   `<kind>-step-<number>: <id-or-topic> <actual outcome>`, for example
   `feature-step-10: F01 application builds and launches`. Planning, review fixes,

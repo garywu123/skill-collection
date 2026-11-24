@@ -29,7 +29,8 @@ Product Brief
 显式调用边界；Copilot 的发现依其客户端支持，不能假定它识别这两个平台专用字段。
 自动选择 Skill 不扩大授权：只请求规划时停在规划，要求完成一个 Feature 时可按已授权
 结果衔接必要规划和交付；缺失产物本身不授权创建新产品范围。小范围直接修改或普通一次评审
-不必启动 stage-team；仅在委派与独立评审的收益值得 worker 和上下文成本时使用它。
+不必启动 stage-team；它只用于正式开发，且只在按名字调用时使用。临时找其他模型咨询或评审
+（如写 notebook 时和 Astra 讨论设计）用 `cli-worker`，不加载 stage-team。
 
 Product Brief 和 Functional Spec 可以对照用户授权的访谈证据编写或 `review`：区分用户
 原话和模型建议、已确认决定和候选、最新决定和被取代的说法；有出处时保留位置或简短
@@ -74,9 +75,10 @@ validation 写 `docs/plans/<topic>.md`，不需要 Brief、Map 或虚构的 Feat
 （`supported`/`not supported`/`inconclusive`）分开：否定结论也算完成实验，证据缺失则是
 `incomplete`；实验不验证任何 Feature。
 
-`stage-team` 让当前会话做 Lead：和用户讨论、写 brief、裁决、维护 STATUS.md；角色 subagent（architect、analyst、programmer）
-或 stage session（`delegation: session`，一次一个，claim、context guard、report 文件交接）负责一个阶段，执行交给自身、嵌套 subagent 或 `codex exec`；`business`（按项目 persona 扮演业务用户）和 `engineering`
-两类只读 review 可按阶段在 `.stage-team/config.yaml` 开关。persona 规则由 `product-brief` 的
+`stage-team` 让当前会话做 Lead：和用户讨论、写 brief、裁决、维护 STATUS.md；角色 subagent（architect、programmer）
+或 stage session（`delegation: session`，一次一个，claim、context guard、report 文件交接）负责一个阶段；session 模式下分两层 Lead：top Lead 按 Map 顺序为每个 Feature 开一个 Feature Lead，Feature Lead 先和用户对齐范围，再依次开 plan、delivery（实现加正确性 review）和 general review（文档润色、复杂度与设计 review、收尾）session，stage session 直接问用户，只给 Lead 交 report（含给下一阶段 brief 的 `handoff`）；执行交给自身、嵌套 subagent 或 `cli-worker` 启动的 CLI worker；`business`（按项目 persona 扮演业务用户）、`engineering`
+和 `complexity` 只读 review 可按阶段在 `.stage-team/config.yaml` 开关。依赖只能单向：stage-team 点名
+`cli-worker` 并传入 log 目录，`cli-worker` 不知道 Lead、stage、claim 和 STATUS。persona 规则由 `product-brief` 的
 [`references/persona.md`](10.product-brief/references/persona.md) 定义。细节见 [`stage-team/SKILL.md`](stage-team/SKILL.md)。
 `cross-agent` 已不再 deploy，源码保留作参考。
 
@@ -102,7 +104,7 @@ Plan，才成为实现范围。Git 保存历史；文档只保存当前事实。
 
 参见 [WMS 工作流示例](examples/wms-workflows.md)。
 
-跨模型编排见 [`stage-team/SKILL.md`](stage-team/SKILL.md)；旧的 [Cross-agent 使用教程](_doc/cross-agent-guide.md) 仅供参考。
+单次跨模型咨询见 [`cli-worker/SKILL.md`](cli-worker/SKILL.md)，正式开发的编排见 [`stage-team/SKILL.md`](stage-team/SKILL.md)；旧的 [Cross-agent 使用教程](_doc/cross-agent-guide.md) 是历史文档。
 
 ## Skills
 
@@ -117,9 +119,10 @@ Plan，才成为实现范围。Git 保存历史；文档只保存当前事实。
 | [`feature-map`](20.feature-map/SKILL.md) | 探讨或写入合适规模的 MVP 交付结构：小项目一张 Map，大项目拆为 Roadmap 和子 Map；只管结果、依赖和状态，链接 Architecture Design | `docs/feature-map.md`，或 `docs/feature-maps/` |
 | [`feature-storyboard`](25.feature-storyboard/SKILL.md) | 按需把一个 UI Feature，或拆 Feature 前一个早期产品问题，做成可点击的线框 app 故事（一个文件一个用户故事），套用项目共享的 app shell，展示关键状态和交互，并可切到全状态 overview 检查死路和漏掉的分支 | `docs/storyboards/<feature-id>-<slug>.html`；多个故事时为 `<feature-id>-<n>-<story-slug>.html` 加索引 `<feature-id>-<slug>.html`；早期为 `docs/storyboards/<topic-slug>.html` |
 | [`feature-plan`](30.feature-plan/SKILL.md) | 创建、修订或重开单个 Feature 的实现与验证计划（分段、当前执行位置、风险与测试设计）；一个已定规则或精简横跨多个已交付 Feature 时写一份 Change Plan（变更点表、规则只在入口校验一次、owner 测试只测一次）；或为有界技术问题写 standalone validation 计划；Plan 是工作文档，verified 后由 delivery 删除，内容留在 git 历史 | `docs/features/<feature-id>-<slug>.md`；Change Plan 和 validation 为 `docs/plans/<topic>.md` |
-| [`feature-delivery`](40.feature-delivery/SKILL.md) | 自动实现、精简或指导用户实现一个已规划 Feature，增量 TDD：编辑时只跑 focused 测试和失败重跑，segment 边界跑 owner 和改动契约的 consumer，最终 tree 只跑一次全量；结果一行绑定 commit（`passed n/n @ sha`），不写 hash、manifest、log 路径或已解决的失败历史；测试在执行前就因环境失败时不重试、不诊断，报告一次后交给能执行的一方；全部场景通过后把 Plan 中的持久决定上移到 AGENTS.md 路由的所属长期文档（默认 Architecture Design；当前规则、一两句、无历史），找不到 owner 时保留 Plan 并报告，verified 时删除 Plan 并把链接指向验证 revision；选定独立关卡时只报告 readiness；或执行 validation 计划并分别记录执行状态与结论；在 Orch 下不 commit，直接调用且明确授权时按 segment commit | 更新代码、Feature Plan 和 Feature Map 状态；validation 只更新其计划 |
-| [`stage-team`](stage-team/SKILL.md) | 当前会话作为 Lead 与用户讨论方案、维护状态；把有边界的工作（plan、设计、分析 notebook、代码）交给带角色的 subagent（可嵌套）、stage session（`delegation: session`，一次一个，claim、context guard 和 `.stage-team/reports/` 交接）或 Codex CLI worker（经 `scripts/Start-Worker.ps1` 启动：关闭 stdin、登记运行记录、启动自检；`Get-WorkerStatus.ps1` 查看状态，按 PID 关闭）；可选独立 review：`business`（扮演用户提供的业务角色，只产出问题）、`engineering`（技术、测试、整洁度）和 `complexity`（交付后的业务与代码复杂度、过度设计，在 engineering 之前）；只在按名字调用时使用，临时找其他模型咨询不走它；单一 writer，subagent 以文本交回报告，Lead 写 STATUS.md 供新会话接手 | 项目根目录 `.stage-team/config.yaml`、`.stage-team/briefs/`、`.stage-team/logs/`；`STATUS.md` |
-| [`cross-agent`](cross-agent/SKILL.md)（已不再 deploy，保留作参考） | `initiate` 初始化 repo 独立配置、模型/effort（可按专家和阶段设置）和 Codex CLI 版本检测；PM 式 Orch 编排已授权的设计、规划、执行或多 Feature 阶段，实时汇报 worker 状态；专家从只读讨论连续进入生产，正式产出默认独立 review（用户可明确跳过），限定审阅次数并裁决 findings，每次评审附确定性测试变更摘要，按功能/主题保留调用历史；明确授权时由 Orch 逐 section 提交本地 commit | 项目根目录 `.cross-agent/config.toml`；各阶段 artifact 与对话进度；`.cross-agent/history/` 的时间与用量 CSV，`history` 可汇总；非阻塞遗留项追加到 `docs/review-backlog.md` |
+| [`feature-delivery`](40.feature-delivery/SKILL.md) | 自动实现、精简或指导用户实现一个已规划 Feature，增量 TDD：编辑时只跑 focused 测试和失败重跑，segment 边界跑 owner 和改动契约的 consumer，最终 tree 只跑一次全量；结果一行绑定 commit（`passed n/n @ sha`），不写 hash、manifest、log 路径或已解决的失败历史；测试在执行前就因环境失败时不重试、不诊断，报告一次后交给能执行的一方；全部场景通过后把 Plan 中的持久决定上移到 AGENTS.md 路由的所属长期文档（默认 Architecture Design；当前规则、一两句、无历史），找不到 owner 时保留 Plan 并报告，verified 时删除 Plan 并把链接指向验证 revision；选定独立关卡时只报告 readiness；或执行 validation 计划并分别记录执行状态与结论；作为编排者的 subagent 时不 commit；作为 stage session 或直接调用且明确授权时按 segment commit | 更新代码、Feature Plan 和 Feature Map 状态；validation 只更新其计划 |
+| [`cli-worker`](cli-worker/SKILL.md) | 在另一家模型的 CLI（目前 Codex，`-Provider` 预留 Copilot CLI、Gemini）里跑一个有边界的任务（咨询、评审或经授权的修改）：写 brief 文件，经 `scripts/Start-Worker.ps1` 启动（关闭 stdin、登记运行记录、启动自检；默认只读，非 git 目录加 `-SkipGitRepoCheck`），后台 `Wait-Worker.ps1` 等待，读 `-o` 答复，`Stop-Worker.ps1` 按 PID 和启动时间关闭整棵进程树；答复只是输入，不做决定、不扩大授权；不含 Lead、stage、claim 或 STATUS 概念 | 答复文件和日志在 `%TEMP%\cli-worker\logs`（调用方可用 `-LogDir` 改）；运行记录在 `%LOCALAPPDATA%\cli-worker\runs` |
+| [`stage-team`](stage-team/SKILL.md) | 正式开发：当前会话作为 Lead 与用户讨论方案、维护状态；把一个 item（Feature、设计）的 plan 和 delivery 阶段交给带角色的 subagent（可嵌套）或 stage session（`delegation: session`，一次一个，claim、context guard 和 `.stage-team/reports/` 交接），reviewer 经 `cli-worker` 启动（stage-team 只加 retry 次数、review 计数和 cleanup 交给 Lead 的规则）；可选独立 review：`business`（扮演用户提供的业务角色，只产出问题）、`engineering`（技术、测试、整洁度）和 `complexity`（general review 阶段：代码、设计、复杂度、过度设计和文档可读性，在正确性 review 之后）；只在按名字调用时使用，临时找其他模型咨询不走它；单一 writer，subagent 以文本交回报告，Lead 写 STATUS.md 供新会话接手；`stage-team init` 只补缺的 config 和 runbook，已有文件只报差异，AGENTS.md 交给 `coding-agent-instructions` | 项目根目录 `.stage-team/config.yaml`、`.stage-team/briefs/`、`.stage-team/logs/`；`STATUS.md`；init 时缺失的 `docs/delivery-runbook.md` |
+| [`cross-agent`](cross-agent/SKILL.md)（历史文档，已不再 deploy；由 `cli-worker` 和 `stage-team` 取代） | `initiate` 初始化 repo 独立配置、模型/effort（可按专家和阶段设置）和 Codex CLI 版本检测；PM 式 Orch 编排已授权的设计、规划、执行或多 Feature 阶段，实时汇报 worker 状态；专家从只读讨论连续进入生产，正式产出默认独立 review（用户可明确跳过），限定审阅次数并裁决 findings，每次评审附确定性测试变更摘要，按功能/主题保留调用历史；明确授权时由 Orch 逐 section 提交本地 commit | 项目根目录 `.cross-agent/config.toml`；各阶段 artifact 与对话进度；`.cross-agent/history/` 的时间与用量 CSV，`history` 可汇总；非阻塞遗留项追加到 `docs/review-backlog.md` |
 | [`simplification-review`](simplification-review/SKILL.md) | 对已有仓库做业务驱动的精简评审：先粗读仓库并按行业知识逐轮追问业务规模、精度、信任边界等约束（不限题数，每题附场景和推荐答案），确认后写入 Spec 或 Brief；再写评审计划（模块与跨模块调用链），之后每次只评审一个批次（先跨模块、后模块），批次开始先问专项问题，产出 findings；不改代码，选中的条目交给 `feature-plan` 或 `feature-delivery`；全部条目完成或否决、Change Plan 都交付后收尾，确认决定已进 owner 文档，内容已在 commit 中时删除评审文档 | `docs/reviews/00.review-plan.md` 与每批 `docs/reviews/<NN>.<slug>.md`（收尾时删除）；字数预算由 `scripts/Measure-ReviewDoc.ps1` 检查 |
 | [`document-simplification`](document-simplification/SKILL.md) | 显式调用，精简一两份已有文档：先以目标读者身份通读、找出读不通的地方；结构要变时先给用户看大纲，只改表达时直接重写；保留读者需要的事实，已定规则写进其 owner 文档，非阻塞的后续改进按项目已有 backlog 的规则处理，阻塞当前内容的问题写进 owner 的未决问题并问用户；HTML 另查渲染后的可读性和导航；references 给出常见形状和反例（数据分析、文件夹 README、通用反模式），不是模板；新反例只向用户提议，不自动写入 | 按需重写指定的 `.md` 或 `.html` 文件；报告每份的读者、结构、前后字数和移走内容的去向 |
 | [`skill-authoring`](skill-authoring/SKILL.md) | 创建或精简本仓库中的 Skill | 目标 Skill 及本能力表 |

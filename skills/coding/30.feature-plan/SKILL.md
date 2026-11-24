@@ -224,10 +224,13 @@ Default to one serial segment. For substantial work, replace the implementation
 list with a compact table: segment ID such as `Step 10`, outcome, owned areas, prerequisites and
 shared contracts, applicable constraints, focused checks, and handoff with the
 remaining integration. Place boundaries where a behavior is verifiable and the
-work fits the executor's context and time allowance; under an orchestrator such
-as stage-team, size each segment for the configured worker time limit (default
-30 minutes), leaving time for verification and a checkpoint. This is an estimate; long commands may still time
-out. Group by verifiable behavior and actual dependencies, not speculative class
+work fits the executor's context and time allowance. When an orchestrator's
+subagent or CLI worker executes a segment, size it for that executor's
+context and time limit, leaving time for verification and a checkpoint. In
+stage-team session mode, a delivery session works through several Steps until
+its context budget, so size Steps by verifiability and context; the worker
+time limit applies only to CLI calls such as reviews. Either is an estimate;
+long commands may still time out. Group by verifiable behavior and actual dependencies, not speculative class
 inventories. A segment boundary is also a recovery point that an executor
 authorized to commit can commit on its own; the Plan itself authorizes no
 commit.
