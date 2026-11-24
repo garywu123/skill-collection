@@ -53,7 +53,10 @@ function ConvertTo-CmdArg([string] $a) {
 $line = "$($run.tool) " + (($run.args | ForEach-Object { ConvertTo-CmdArg $_ }) -join ' ') + ' < NUL 2>&1'
 # A .cmd file keeps the quoting exact; passing the line to cmd.exe directly re-quotes it.
 $cmdFile = [IO.Path]::ChangeExtension($run.log, '.cmd')
-Set-Content -Path $cmdFile -Value "@echo off`r`n$line" -Encoding Default
+# cd /d puts a resumed run (which takes no -C) in its working folder.
+# A failed cd stops the run (exit 2, no answer: failed), so a resumed CLI never runs elsewhere.
+$cd = if ($run.workdir) { "cd /d `"$($run.workdir)`" || exit /b 2`r`n" } else { '' }
+Set-Content -Path $cmdFile -Value "@echo off`r`n$cd$line" -Encoding Default
 
 cmd.exe /d /c "`"$cmdFile`"" | ForEach-Object {
     $_
@@ -77,7 +80,10 @@ try {
     $now = Read-RunRecord $RunFile
     $ours = $now -and $now.start_id -eq $StartId
     if ($ours) {
-        if ($sid) { Set-RunField $now 'session_id' $sid.Matches[0].Groups[1].Value }
+        if ($sid) {
+            Set-RunField $now 'session_id' $sid.Matches[0].Groups[1].Value
+            if (-not $now.conversation) { Set-RunField $now 'conversation' $sid.Matches[0].Groups[1].Value }
+        }
         Set-RunField $now 'exit_code' $code
         Set-RunField $now 'result' $result
         if ($now.state -notin 'stopping', 'stopped') {

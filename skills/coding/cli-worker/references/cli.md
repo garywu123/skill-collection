@@ -23,29 +23,28 @@ then the provider is not supported: never call its CLI directly instead.
 | Writes | same with `-s workspace-write` (`-Sandbox workspace-write`) |
 | Extra readable folder | `--add-dir <dir>` (`-AddDir`) |
 | Not a Git repository | `--skip-git-repo-check` (`-SkipGitRepoCheck`); without it Codex refuses the folder |
-| Continue a conversation | `codex exec resume <session id> ...` (Resume) |
+| Continue a conversation | `Start-Worker.ps1 -Name <new run> -ResumeFrom <run> -PromptFile <reply>` (Resume) |
 
 The prompt is always `Read and follow the brief at <path>`; the brief file
 holds the task.
 
 ## Resume
 
-`Start-Worker.ps1` does not resume; resume is manual. Resume does not keep the
-original model, effort or sandbox: without the flags it falls back to the
-user's Codex config (a reviewer started on `gpt-6.2-sol`, read-only, came back
-as `gpt-6-astra`, `workspace-write`). Always pass all three, and never use
-`--last`:
-
-```bat
-@echo off
-cd /d <the worker's workdir>
-codex exec resume <session id> -m <model> -c model_reasoning_effort=<effort> -c sandbox_mode=read-only -o <out.md> "Read and follow <follow-up brief>" < NUL > <log> 2>&1
-```
-
-Resume takes no `-s` or `-C` (codex-cli 0.171.0 takes `-o`; check
-`codex exec resume --help`). Write the line to a `.cmd` file ending in `< NUL`
-and run that file; a direct call inherits an open stdin. A resumed run has no
-run record: wait on the `.cmd` process and read its `-o` file.
+`Start-Worker.ps1 -Name <new run> -ResumeFrom <run> -PromptFile <reply>`
+continues `<run>`'s conversation (`codex exec resume <session id>`, never
+`--last`) as a new run: its own record (`resumed_from`, `conversation`), log
+and `-o` answer, so earlier answers stay; Wait, Status and Stop work as for
+any run. The earlier run must be final with confirmed cleanup and have a
+session id; no other run of the conversation may be live or stopped without
+confirmed cleanup (checked under a conversation lock, so two starts cannot
+both pass); an unreadable record blocks unless it names another
+conversation. The resumed run takes model, effort, sandbox, working folder and
+`-SkipGitRepoCheck` from the earlier record (Codex resume would otherwise
+fall back to the user's config); a different value passed is refused, and a
+model or effort the earlier run left to the config must be passed. A working
+folder that cannot be entered fails the run before the CLI starts. Resume takes no extra folders
+(`-AddDir` is refused): folders the first run added stay readable under
+read-only, not writable.
 
 ## Start, Check And Close
 

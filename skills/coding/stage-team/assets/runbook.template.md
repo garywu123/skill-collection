@@ -25,20 +25,33 @@ follow the stage-team Skill. Project specifics:
    row and the Plan stay `planned`. The plan reviewer reviews it read-only.
    Commit the reviewed Plan (`<ID>: plan ...`).
 2. **Deliver** (delivery sessions). The first one sets the row `in_progress`.
-   Implement the Plan Step by Step with the `feature-delivery` Skill. After
-   each Step: <build command> and the focused tests of the changed code.
+   Implement the Plan Step by Step with the `feature-delivery` Skill, in the
+   slices the Feature Lead sets and adjusts; a session starts a Step only
+   when it fits, and finishes every Step it starts (stage-team Skill,
+   Stages and context budget, Delivery schedule).
+   After each Step: <build command> and the focused tests of the changed
+   code; each Step makes its own document edits. Each slice (normally one
+   or two coherent Steps) ends green with a local commit and a slice review,
+   unless the schedule defers it to a named later review: one correctness
+   round on the slice's diff, its findings discussed with the reviewer, its
+   fixes applied, checked and committed before the next slice (stage-team
+   Skill, Delivery schedule, Slice commits, Slice review, Review
+   Discussion).
 3. **Item checks.** On the final tree: <fast suite>, <doc checks> and every
    gate the item owns ([Testing Strategy](<testing strategy path>)).
-4. **Correctness review** (delivery session). The correctness lens reviews
-   the whole item diff from the base SHA until no blocking finding is open;
+4. **Integration review** (delivery session; the last slice review carries
+   it when every Step and the item checks are done). The correctness lens
+   reviews the whole item diff from the base SHA, focused on how the
+   slice-reviewed Steps fit together, the commits no slice review read and
+   the fixes awaiting verification, until no blocking finding is open;
    the session then reports `done-reviewed` without closing the item.
-5. **General review** (review session). In order: a wording-only polish of
-   the documents the item changed; the complexity lens on the whole item
-   diff (code, design, complexity, over-engineering, document readability);
-   the `simplify` findings the session accepts, with the affected checks
-   rerun; when those edits touch code, tests or config, a correctness round
-   on them. A finding that needs a behavior change goes back to a delivery
-   session.
+5. **General review** (review session). In order: the complexity lens on
+   the whole item diff (code, design, complexity, over-engineering, document
+   readability); the `simplify` findings the session accepts, with the
+   affected checks rerun; when those edits touch code, tests or config, a
+   correctness round on them; last, a wording-only polish of the documents
+   the item changed, by a Sonnet subagent, with the document checks rerun.
+   A finding that needs a behavior change goes back to a delivery session.
 6. **Close** (review session). Record in the Plan the models and efforts that
    ran, the review counts, each finding's disposition and the reviewed SHAs.
    Set the row `verified` with the commit, retire the Plan, commit, and
@@ -64,9 +77,10 @@ blocking finding. No session edits a test or this file to make a check pass.
 
 ## 3. Stop And Ask
 
-A rule or value the sources do not give is a Question in the Plan, with a
-concrete example; the session that meets it asks the user directly (the
-stage-team Skill's Questions rule). A blocking finding left at the review
+A question whose answer changes scope, an authoritative contract, limits or
+authorization is a Question in the Plan, with a concrete example; the session
+that meets it asks the user directly (the stage-team Skill's Questions rule).
+Ordinary implementation details the session decides and records in the Plan. A blocking finding left at the review
 limit, a check that still fails, or a worker still failed after recovery also
 stops the stage.
 
@@ -79,5 +93,7 @@ exhausted review limit is not an execution failure: stop and report.
 
 ## 5. Git
 
-- An item's diff is the union of its commits on `<branch>`.
+- An item's diff is the union of its commits on `<branch>`; delivery
+  sessions commit each green slice locally. Where commits are withheld, a
+  slice review reads the tracked and untracked changes in the working tree.
 - No push, merge or rebase without the user.

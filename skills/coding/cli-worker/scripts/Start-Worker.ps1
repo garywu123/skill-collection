@@ -28,16 +28,26 @@ outside any repository; never under $env:LOCALAPPDATA, which a packaged host
 redirects into a reparse point that Codex refuses for -o. -SkipGitRepoCheck
 lets the worker run in a folder that is not a Git repository.
 
+-ResumeFrom <run> continues that run's conversation in a new run (its own
+record, log and answer, linked by resumed_from): the earlier run must be final
+(done, invalid or failed, or stopped with confirmed cleanup) with a session id,
+and no live run may continue the same conversation. Model, effort, sandbox,
+working folder and -SkipGitRepoCheck come from the earlier record; passing a
+different one is refused. Codex resume takes no extra folders: folders the
+earlier run added stay readable under read-only, not writable.
+
 .EXAMPLE
 .\Start-Worker.ps1 -Name astra-review-r1 -WorkDir D:\repo -PromptFile D:\tmp\brief.md `
   -Sandbox read-only -Model gpt-6.2-astra -Effort high
 .\Start-Worker.ps1 -Name notebook-consult-1 -WorkDir D:\notes -PromptFile D:\tmp\ask.md `
   -Model gpt-6-astra -SkipGitRepoCheck
+.\Start-Worker.ps1 -Name astra-review-r1-reply-1 -ResumeFrom astra-review-r1 -PromptFile D:	mpeply.md
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [ValidatePattern('^[A-Za-z0-9._-]+$')] [string] $Name,
-    [Parameter(Mandatory)] [string] $WorkDir,
+    [string] $WorkDir,
+    [ValidatePattern('^[A-Za-z0-9._-]+$')] [string] $ResumeFrom,
     [Parameter(Mandatory)] [string] $PromptFile,
     [ValidateSet('codex')] [string] $Provider = 'codex',
     [ValidateSet('read-only', 'workspace-write')] [string] $Sandbox = 'read-only',
@@ -67,18 +77,96 @@ if (-not (Test-Path $PromptFile)) { throw "Prompt file not found: $PromptFile" }
 $out = Join-Path $LogDir "$Name.out.md"
 $log = Join-Path $LogDir "$Name.log"
 $ask = "Read and follow the brief at $((Resolve-Path $PromptFile).Path)"
+$conversation = $null
+if ($ResumeFrom) {
+    if ($ResumeFrom -eq $Name) { throw "-ResumeFrom needs a new run name, not '$Name'." }
+    $prevFile = Join-Path $RunRegistry "$ResumeFrom.json"
+    $prevLock = Enter-RunLock $prevFile
+    try { $prev = Read-RunRecord $prevFile } finally { $prevLock.Dispose() }
+    if (-not $prev) { throw "No run record '$ResumeFrom' to resume." }
+    if (Test-RunnerAlive $prev) { throw "Run '$ResumeFrom' is still running." }
+    $final = $prev.state -in 'done', 'invalid', 'failed' -or ($prev.state -eq 'stopped' -and $prev.cleanup -eq 'confirmed')
+    if (-not $final) { throw "Run '$ResumeFrom' is $($prev.state) (cleanup $($prev.cleanup)): resume only a final run with confirmed cleanup." }
+    $conversation = if ($prev.conversation) { $prev.conversation } else { $prev.session_id }
+    if (-not $conversation) { throw "Run '$ResumeFrom' has no session id to resume." }
+    # The conversation keeps its settings; a different one passed here is refused, never applied silently.
+    foreach ($pair in @(@('Provider', 'tool'), @('Sandbox', 'sandbox'), @('Model', 'model'), @('Effort', 'effort'))) {
+        # A value the earlier record lacks is checked below, not compared with nothing.
+        if ($PSBoundParameters.ContainsKey($pair[0]) -and "$($prev.($pair[1]))" -ne '' -and "$($PSBoundParameters[$pair[0]])" -ne "$($prev.($pair[1]))") {
+            throw "-$($pair[0]) differs from run '$ResumeFrom' ($($prev.($pair[1]))); a resumed run keeps its settings."
+        }
+    }
+    if ($PSBoundParameters.ContainsKey('WorkDir') -and (Resolve-Path $WorkDir).Path -ne $prev.workdir) {
+        throw "-WorkDir differs from run '$ResumeFrom' ($($prev.workdir))."
+    }
+    if ($AddDir) { throw "-AddDir is not available with -ResumeFrom (codex resume takes no extra folders)." }
+    # Older records carry the skip flag only in their arguments.
+    $prevSkip = if ($null -ne $prev.skip_git_repo_check) { [bool]$prev.skip_git_repo_check } else { @($prev.args) -contains '--skip-git-repo-check' }
+    if ($PSBoundParameters.ContainsKey('SkipGitRepoCheck') -and [bool]$SkipGitRepoCheck -ne $prevSkip) {
+        throw "-SkipGitRepoCheck differs from run '$ResumeFrom' ($prevSkip); a resumed run keeps its settings."
+    }
+    # A setting the earlier run left to the user's config is unknown: name it, never guess it.
+    foreach ($pair in @(@('Model', 'model'), @('Effort', 'effort'))) {
+        if (-not $prev.($pair[1]) -and -not $PSBoundParameters.ContainsKey($pair[0])) {
+            throw "Run '$ResumeFrom' recorded no $($pair[1]) (it used the user's config); pass -$($pair[0]) with the value it ran with."
+        }
+    }
+    $Provider = $prev.tool; $Sandbox = $prev.sandbox
+    if ($prev.model) { $Model = $prev.model }
+    if ($prev.effort) { $Effort = $prev.effort }
+    if ([string]::IsNullOrWhiteSpace($Model) -or [string]::IsNullOrWhiteSpace($Effort)) {
+        throw "A resumed run needs a model and an effort; pass the values run '$ResumeFrom' ran with."
+    }
+    $WorkDir = $prev.workdir; $SkipGitRepoCheck = $prevSkip
+} elseif (-not $WorkDir) {
+    throw '-WorkDir is required unless -ResumeFrom is given.'
+} else {
+    $WorkDir = (Resolve-Path $WorkDir).Path
+}
 switch ($Provider) {
     'codex' {
-        $cliArgs = @('exec', '-C', (Resolve-Path $WorkDir).Path, '-s', $Sandbox)
+        if ($ResumeFrom) {
+            # resume takes no -C or -s: the runner changes to the folder, sandbox_mode sets the access.
+            $cliArgs = @('exec', 'resume', $conversation, '-c', "sandbox_mode=$Sandbox")
+        } else {
+            $cliArgs = @('exec', '-C', $WorkDir, '-s', $Sandbox)
+            foreach ($d in $AddDir) { $cliArgs += @('--add-dir', $d) }
+        }
         if ($Model)  { $cliArgs += @('-m', $Model) }
         if ($Effort) { $cliArgs += @('-c', "model_reasoning_effort=$Effort") }
-        foreach ($d in $AddDir) { $cliArgs += @('--add-dir', $d) }
         if ($SkipGitRepoCheck) { $cliArgs += '--skip-git-repo-check' }
         $cliArgs += @('-o', $out, $ask)
         $sessionPattern = 'session id:\s*(\S+)'
     }
 }
 $startId = [guid]::NewGuid().ToString('N')
+
+# A conversation lock makes the continuation check and the new record one step, so two
+# starts with different names cannot both continue the same conversation.
+$convLock = if ($ResumeFrom) { Enter-RunLock (Join-Path $RunRegistry "conversation-$conversation.json") }
+try {
+if ($ResumeFrom) {
+    foreach ($f in Get-ChildItem $RunRegistry -Filter *.json -ErrorAction SilentlyContinue) {
+        if ($f.BaseName -eq $Name) { continue }
+        $other = $null
+        try { $l = Enter-RunLock $f.FullName; try { $other = Read-RunRecord $f.FullName } finally { $l.Dispose() } }
+        catch {
+            # An unreadable record is skipped only when its conversation is known and another one.
+            $raw = try { [IO.File]::ReadAllText($f.FullName) } catch { '' }
+            $ids = [regex]::Matches($raw, '"(?:conversation|session_id)"\s*:\s*"([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
+            if (-not $ids -or $ids -contains $conversation) {
+                throw "Record '$($f.FullName)' cannot be read and may belong to this conversation: $($_.Exception.Message) Recover or clear it first (cli.md, Known Limits)."
+            }
+            continue
+        }
+        if (-not $other -or $other.conversation -ne $conversation) { continue }
+        $live = $other.state -in 'starting', 'running', 'stopping' -or (Test-RunnerAlive $other)
+        $unclean = $other.state -eq 'stopped' -and $other.cleanup -ne 'confirmed'
+        if ($live -or $unclean) {
+            throw "Run '$($other.name)' of this conversation is $($other.state) (cleanup $($other.cleanup)); stop it or confirm its cleanup first."
+        }
+    }
+}
 
 $lock = Enter-RunLock $runFile
 try {
@@ -122,9 +210,11 @@ try {
         # A floor keeps -StartCheckSeconds 0 (report at once) from being a launch failure at once.
         start_deadline_utc = (Get-Date).ToUniversalTime().AddSeconds([math]::Max($StartCheckSeconds, 30)).ToString('o')
         timeout_minutes = $TimeoutMinutes; session_id = $null
+        skip_git_repo_check = [bool]$SkipGitRepoCheck; resumed_from = $ResumeFrom; conversation = $conversation
     }
     Write-RunRecord $run $runFile
 } finally { $lock.Dispose() }
+} finally { if ($convLock) { $convLock.Dispose() } }
 
 $runner = Join-Path $PSScriptRoot 'Invoke-WorkerRun.ps1'
 $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$runner`"", '-RunFile', "`"$runFile`"", '-StartId', $startId)

@@ -2,8 +2,10 @@
 
 Reads the hook input from stdin, takes the context size of the session's last
 main-thread assistant turn from the transcript (input + cache read + cache
-creation tokens), and injects an instruction through additionalContext:
-once at the soft limit, then after every tool call at the hard limit.
+creation tokens), and injects a short note through additionalContext: the
+size at each multiple of 50K up to the hard limit (so the session can bound
+its size before a Step; the first past the soft limit says so), then after
+every tool call at the hard limit; after a compaction it counts again. The notes cite the Skill's rule instead of restating it.
 
 Limits (thousands of tokens) come from `limits.context_budget_k` and
 `limits.context_hard_k` in the project config (default `.stage-team/config.yaml`
@@ -31,22 +33,12 @@ DEFAULT_SOFT_K = 350
 DEFAULT_HARD_K = 450
 CONFIG_KEYS = {"context_budget_k": "soft", "context_hard_k": "hard"}
 
-SOFT_TEXT = (
-    "[context_guard] This session's context is {k}K tokens, past the soft budget of {soft}K. "
-    "Plan session: ignore this. Delivery session: at the next step boundary, continue only if "
-    "at most one step plus the review phases remain; otherwise commit, write the next step "
-    "in the plan's current position and return the report with result: incomplete; in the "
-    "review phases, end after the current round or phase. "
-    "Any other session: tell the user and suggest continuing in a new session."
-)
-HARD_TEXT = (
-    "[context_guard] This session's context is {k}K tokens, past the hard limit of {hard}K. "
-    "Stop starting new work now: commit what is done, write the unfinished unit and any partial "
-    "edits in the plan, "
-    "wait for or stop (Stop-Worker.ps1) every worker still running and keep the claim if their "
-    "cleanup cannot be confirmed, then return the report with result: incomplete "
-    "(any other session: tell the user)."
-)
+NOTE_EVERY_K = 50  # a short size note at each multiple, up to the hard limit
+
+RULE = "Apply the stage-team Skill, Stage Sessions: Stages and context budget."
+NOTE_TEXT = "[context_guard] Context {k}K (soft {soft}K, hard {hard}K). " + RULE
+SOFT_TEXT = "[context_guard] Context {k}K, past the soft limit of {soft}K. " + RULE
+HARD_TEXT = "[context_guard] Context {k}K, past the hard limit of {hard}K. " + RULE
 
 
 def last_context_tokens(path):
@@ -158,30 +150,38 @@ def main():
         print(f"[context_guard] limits: defaults, {problem}", file=sys.stderr)
 
     k = tokens // 1000
-    session_id = hook.get("session_id", "unknown")
-    path = state_path(session_id)
+    path = state_path(hook.get("session_id", "unknown"))
     try:
         with open(path, encoding="utf-8") as f:
-            warned = json.load(f).get("soft_warned", False)
+            state = json.load(f)
     except Exception:
-        warned = False  # best effort: a missing or broken marker means not warned
+        state = {}  # best effort: a missing or broken state means nothing sent yet
+    mark = k // NOTE_EVERY_K * NOTE_EVERY_K
+    shrank = mark < state.get("seen_k", 0) // NOTE_EVERY_K * NOTE_EVERY_K
+    if shrank:  # compaction: count again and say the new size at once
+        state = {}
+    state["seen_k"] = k
+    if k < soft:
+        state.pop("soft_warned", None)
 
+    text = None
     if k >= hard:
-        text = HARD_TEXT.format(k=k, hard=hard) + note
-    elif k >= soft and not warned:
-        text = SOFT_TEXT.format(k=k, soft=soft) + note
-        try:
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump({"soft_warned": True, "tokens": tokens}, f)
-        except OSError:
-            pass  # best effort: the warning still goes out
-    else:
-        if k < soft and warned:  # context shrank (compaction): arm again
-            try:
-                os.remove(path)
-            except OSError:
-                pass
+        text = HARD_TEXT.format(k=k, hard=hard)
+    elif k >= soft and not state.get("soft_warned"):
+        text = SOFT_TEXT.format(k=k, soft=soft)
+        state["soft_warned"] = True
+        state["note_k"] = mark
+    elif shrank or (mark >= NOTE_EVERY_K and mark > state.get("note_k", 0)):
+        text = NOTE_TEXT.format(k=k, soft=soft, hard=hard)
+        state["note_k"] = mark
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(state, f)
+    except OSError:
+        pass  # best effort: the message still goes out
+    if text is None:
         return 0
+    text += note
 
     json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                       "additionalContext": text}}, sys.stdout)
