@@ -1,9 +1,13 @@
 ---
 name: stage-team
-description: "Act as the Lead of a small delegated team: keep the user conversation and project status, hand bounded work (a plan, a design, an analysis notebook, code) to a role subagent, a stage session or a CLI worker, and get optional independent reviews from other models, including a business review played as the project's domain user. Use when the user asks to delegate, to run a stage with a team, to have Codex or another model execute or review, or to hand off to a fresh session through STATUS.md. Do not use for a small edit or one-pass review the Lead can do directly."
+description: "Act as the Lead of formal development: run each item (a Feature, a design) through plan and delivery stages in stage sessions or role subagents, with independent reviews by other models and status kept in STATUS.md and report files. Invoke explicitly, by name, to set up, run, resume or hand off this workflow. Do not use for a one-off consult or review by another model (start that CLI worker directly), notebooks or prototypes, or a small edit the session can do directly."
 ---
 
 # Stage Team
+
+Use this Skill only when the user names it or continues a sequence the user
+authorized. A `.stage-team/config.yaml` in the repository, or a request that
+only mentions a review, Codex or another model, is not that authorization.
 
 You are the **Lead**. You talk with the user, decide, and keep the context small.
 Hands-on work goes to delegates; reviews go to independent sessions. The
@@ -24,7 +28,7 @@ rounds of execution. Do not open a delegate for every user message.
 | Lead | this session | brief, decisions, adjudication, STATUS.md |
 | Role delegate | Claude subagent (Agent tool), or a stage session when config says `delegation: session`; model from config | owns the thinking for one stage: design, hypotheses, acceptance; may do the work itself (`executor: self`) |
 | Executor | the role delegate, a nested Claude subagent it starts, or a CLI worker (`codex exec`) | writes and runs the artifact |
-| Reviewer (lens) | fresh session, read-only: nested subagent or CLI worker | `business` (plays every role in the persona file in turn) or `engineering` (technical, tests and corner cases, clarity) |
+| Reviewer (lens) | fresh session, read-only: nested subagent or CLI worker | `business` (plays every role in the persona file in turn) `engineering` (technical, tests and corner cases, clarity) or `complexity` (business and code complexity, unneeded code, over-engineering) |
 
 Role delegates can start nested subagents; use a CLI worker only for another
 provider. Continue a live role delegate with SendMessage instead of starting a
@@ -44,7 +48,8 @@ writable.
    `--permission-mode plan`). A review applies to the revision it read; a later
    edit to reviewed content voids that acceptance. Closeout bookkeeping after
    the reviewed revision (the status row, recorded results, retiring the plan,
-   the report) does not; the report names both the reviewed and the closeout
+   the report) does not, nor does a meaning-preserving prose edit by the
+   doc-polish subagent; the report names both the reviewed and the closeout
    SHA.
 2. **Authorization does not grow through delegation.** A delegate never widens
    scope, adds requirements, or changes an authoritative input to pass a check.
@@ -121,7 +126,13 @@ the stage directly.
   context, the shared checkout (no worktree), the stage role's `model` **and
   `effort`** from config, passed explicitly (an omitted effort is inherited
   from the starting session), and a brief from
-  [assets/stage-session.template.md](assets/stage-session.template.md). Then
+  [assets/stage-session.template.md](assets/stage-session.template.md) that
+  carries the role's `brief` from config. A host may refuse a child a model or
+  effort above the Lead's own (Claude Desktop's `start_session` does): the
+  Lead then starts the child at its own and raises it (`set_session_model`,
+  `set_session_effort`) before the go-ahead; the child's first turn
+  (identity, sources, claim) runs before that. A host that cannot raise or
+  confirm it is a mismatch. Then
   it reads the child's actual model and effort back: a match replaces the
   pending line with `active: <child id>` and the Lead tells the child to
   proceed; a mismatch stops the child and goes to the user. The verified
@@ -136,15 +147,30 @@ the stage directly.
   files and git only, so any host that can start a session or a CLI can be
   the Lead.
 - **Stages and context budget.** Plan and delivery are separate sessions.
-  A delivery session works through plan steps until its context passes
-  `limits.context_budget_k` (default 350K), then finishes the current step,
-  commits, writes the next step as the plan's current position and returns
-  `incomplete`; the Lead starts the next delivery session from the plan. Past
-  `limits.context_hard_k` (default 450K) it stops new work at once. After the
-  last step and the item's checks, the same delivery session runs the
-  delivery review loop on the whole diff; a session that reaches the budget
-  during the loop ends after the current review round, and the next delivery
-  session continues the loop from the plan. A stage session does only its
+  A plan session ignores the soft limit. A delivery session works through
+  plan steps; at a step boundary past `limits.context_budget_k` (default
+  350K) it continues only when at most one step plus the review phases
+  remain, otherwise it commits, writes the next step as the plan's current
+  position and returns `incomplete`; the Lead starts the next delivery
+  session from the plan. Past `limits.context_hard_k` (default 450K) any
+  stage session starts no new work: it writes the unfinished unit and any
+  partial edits in the plan, and the next session reconciles them before it
+  resumes. A session that reaches the budget during the review phases ends
+  after the current review round or phase, and the next delivery session
+  continues from the plan.
+- **Delivery review phases.** After the last step and the item's checks, the
+  same delivery session runs, in this order: (1) the `complexity` lens, when
+  the stage lists it, with
+  [assets/review-complexity.template.md](assets/review-complexity.template.md);
+  each `simplify` finding is applied or rebutted in the plan, and the checks
+  the edits affect run again; `simplify` is advice, only `blocking` gates;
+  (2) the correctness lens loop with
+  [assets/review-delivery.template.md](assets/review-delivery.template.md) on
+  the whole diff, so every code change is reviewed for correctness last;
+  (3) with `doc_polish` in the stage, one nested subagent with a brief from
+  [assets/doc-polish.template.md](assets/doc-polish.template.md) edits
+  wording only in the documents the item changed, and the session reads its
+  diff and commits it; (4) closeout. A stage session does only its
   named item and stage, closeout included, then returns. At the hard limit it
   waits only for a reviewer already running, within its timeout; a worker
   whose cleanup it cannot confirm keeps the claim in place for recovery.
@@ -165,10 +191,12 @@ the stage directly.
   read a reviewer's `-o` file, never its log; never paste a large output twice.
   Never overlap a build and a test run in the shared checkout (they lock each
   other's outputs).
-- **Work.** The stage session does the work itself (no role subagent), starts
-  the stage's reviewers through the scripts with a prompt from
-  [assets/review-plan.template.md](assets/review-plan.template.md) or
-  [assets/review-delivery.template.md](assets/review-delivery.template.md),
+- **Work.** The stage session does the work itself (no role subagent; the
+  doc-polish subagent is the one exception), starts the stage's reviewers
+  through the scripts with a prompt from the review template of its lens
+  ([plan](assets/review-plan.template.md),
+  [complexity](assets/review-complexity.template.md),
+  [delivery](assets/review-delivery.template.md)), never written from memory,
   answers each finding, commits when the project authorizes it, and updates
   the delivery status the project keeps (for example its Feature Map row).
 - **Waiting.** After starting a worker, run `scripts/Wait-Worker.ps1 -Name
@@ -285,5 +313,8 @@ their progress shows in the host app.
 
 Stop after step 8 (with stage sessions: after checking the stage session's
 report). Do not start the next stage without the user's go-ahead, unless the
-user authorized a sequence; continuing the same item and stage after
+user authorized a sequence: config `sequence` lists the stages the Lead runs
+for each item in order without asking (for example plan, then delivery); it
+still stops for `blocked`, `failed`, a Lead question or a review limit
+reached with open fixes. Continuing the same item and stage after
 `incomplete` needs none (Stage Sessions, Continuation).

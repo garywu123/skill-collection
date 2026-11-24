@@ -18,14 +18,16 @@ roles:                        # subagents or stage sessions; pass model and effo
   analyst:    { model: opus,   effort: high, brief: "data analysis architect: hypotheses, method, verdicts" }
   programmer: { model: sonnet, effort: high, brief: "implements and tests to the plan" }
 
-executors:                    # "self" = the role delegate does the work
-  codex-high:  { provider: codex,  model: gpt-6-astra, effort: high }
-  codex-xhigh: { provider: codex,  model: gpt-6-astra, effort: xhigh }
-  sonnet:      { provider: claude, model: sonnet }   # nested subagent, no CLI
+executors:                    # named by kind of work, never by model or effort; "self" = the role delegate does the work
+  design:  { provider: codex,  model: gpt-6-astra, effort: medium }   # brief, spec, architecture, maps, plans
+  general: { provider: codex,  model: gpt-6.1-sol, effort: high }     # code and delivery diffs, other work
+  nested:  { provider: claude, model: sonnet }                        # nested subagent, no CLI
 
 lenses:
-  business:    { executor: codex-xhigh }   # one session plays every role in persona_path
-  engineering: { executor: codex-high }    # technical + tests/corner cases + clarity
+  business:    { executor: design }    # one session plays every role in persona_path
+  engineering: { executor: design }    # technical + tests/corner cases + clarity; use general for delivery diffs
+  complexity:  { executor: design }    # finished diff: business and code complexity, over-engineering (before engineering)
+  final:       { executor: design }    # finished item: business and code complexity, unneeded code, docs
 
 stages:                       # skill = logical lifecycle Skill name
   product-brief:       { skill: product-brief,       role: architect,  executor: self, review_lenses: [business] }
@@ -33,5 +35,12 @@ stages:                       # skill = logical lifecycle Skill name
   architecture-design: { skill: architecture-design, role: architect,  executor: self, review_lenses: [business, engineering] }
   feature-map:         { skill: feature-map,         role: architect,  executor: self, review_lenses: [business] }
   feature-plan:        { skill: feature-plan,        role: architect,  executor: self, review_lenses: [business, engineering] }
-  feature-delivery:    { skill: feature-delivery,    role: programmer, executor: self, review_lenses: [engineering] }
+  feature-delivery:    { skill: feature-delivery,    role: programmer, executor: self, review_lenses: [complexity, engineering],
+                         doc_polish: { executor: nested } }   # lenses run in this order; optional skill: <writing Skill>
+  feature-final:       { skill: feature-delivery,    role: architect,  executor: self, review_lenses: [final],
+                         doc_polish: { executor: nested } }   # optional skill: <writing Skill>
   general:             { role: analyst, executor: self, review_lenses: [] }   # brief may override
+
+sequence: [feature-plan, feature-delivery]   # optional: stages the Lead runs per item without asking
+
+sequence: [feature-plan, feature-delivery, feature-final]   # optional: stages the Lead runs per item without asking

@@ -33,14 +33,16 @@ CONFIG_KEYS = {"context_budget_k": "soft", "context_hard_k": "hard"}
 
 SOFT_TEXT = (
     "[context_guard] This session's context is {k}K tokens, past the soft budget of {soft}K. "
-    "Stage session: finish only the current step or review round, commit, write the next step "
-    "(or the next review round) in the plan's current position, and return the report with "
-    "result: incomplete. "
+    "Plan session: ignore this. Delivery session: at the next step boundary, continue only if "
+    "at most one step plus the review phases remain; otherwise commit, write the next step "
+    "in the plan's current position and return the report with result: incomplete; in the "
+    "review phases, end after the current round or phase. "
     "Any other session: tell the user and suggest continuing in a new session."
 )
 HARD_TEXT = (
     "[context_guard] This session's context is {k}K tokens, past the hard limit of {hard}K. "
-    "Stop starting new work now: commit what is done, write the unfinished work in the plan, "
+    "Stop starting new work now: commit what is done, write the unfinished unit and any partial "
+    "edits in the plan, "
     "wait for or stop (Stop-Worker.ps1) every worker still running and keep the claim if their "
     "cleanup cannot be confirmed, then return the report with result: incomplete "
     "(any other session: tell the user)."
