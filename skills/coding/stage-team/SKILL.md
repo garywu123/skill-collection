@@ -529,6 +529,12 @@ knows nothing of stages; this Skill adds:
   `unreadable`, `runner gone`, or `busy` that does not clear), and a
   `stopped` run the stage session did not stop to retry: no retry; follow
   Stage Sessions, Report (`cleanup pending`) and Claim.
+- **Logs.** A worker log is the CLI's full output, read only by status
+  checks and failure diagnosis, never for the answer. When the item ends
+  `verified`, the Feature Lead runs `Clear-WorkerLogs.ps1 -Name '<item>-*' -LogDir
+  <log_dir>` before its report (no item id is another's followed by `-`): it deletes the logs of the item's `done` runs and keeps
+  answers and records; logs of other runs stay, and the report's `evidence`
+  names them for the user.
 - **Visibility.** Config `visibility: window|log`: `window` (default) shows
   each worker in a console window titled `cli-worker: <run>`; `log` runs it
   hidden. Answers are `<log_dir>/<run>.out.md`; the user can run

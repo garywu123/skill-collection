@@ -58,6 +58,8 @@ the worker does.
 6. **Close.** When the task ends, fails or is cancelled, stop every run this
    session started that is not final with `scripts/Stop-Worker.ps1`, and
    confirm no process of it is left (Known Limits); report what was stopped.
+   A log is needed only while its run is open or a failure is being
+   diagnosed; the caller decides when (`scripts/Clear-WorkerLogs.ps1`).
 
 A follow-up in the same worker conversation (a reply, a counter-argument, a
 new question) is a new run started with `Start-Worker.ps1 -ResumeFrom <run>`;

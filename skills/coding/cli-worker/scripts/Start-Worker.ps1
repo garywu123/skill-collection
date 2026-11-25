@@ -71,6 +71,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RunRecord.ps1')
 
 New-Item -ItemType Directory -Force $RunRegistry, $LogDir | Out-Null
+# The record keeps absolute paths: a later reader's current folder is unknown.
+$LogDir = (Resolve-Path -LiteralPath $LogDir).Path
 $runFile = Join-Path $RunRegistry "$Name.json"
 if (-not (Test-Path $PromptFile)) { throw "Prompt file not found: $PromptFile" }
 
