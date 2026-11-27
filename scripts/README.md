@@ -50,10 +50,10 @@ Public Skills 使用独立配置和 machine-local cache：
   "schemaVersion": 1,
   "skills": [
     {
-      "name": "ponytail",
-      "repository": "https://github.com/DietrichGebert/ponytail.git",
+      "name": "archify",
+      "repository": "https://github.com/tt-a1i/archify.git",
       "branch": "main",
-      "skillPath": "skills/ponytail",
+      "skillPath": "archify",
       "licensePath": "LICENSE"
     }
   ]

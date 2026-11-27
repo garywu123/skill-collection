@@ -439,7 +439,11 @@ foreach ($entry in $activeTargets) {
             }
         }
 
-        Copy-Item -LiteralPath $skill.Source -Destination $dest -Recurse -Force
+        # An external Skill may live at its repository root; never copy the clone's .git.
+        New-Item -ItemType Directory -Path $dest -Force | Out-Null
+        Get-ChildItem -LiteralPath $skill.Source -Force |
+            Where-Object { $_.Name -ne '.git' } |
+            Copy-Item -Destination $dest -Recurse -Force
         if ($skill.LicenseSource) {
             Copy-Item -LiteralPath $skill.LicenseSource -Destination (Join-Path $dest 'UPSTREAM-LICENSE') -Force
         }

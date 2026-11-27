@@ -24,7 +24,7 @@ commit prohibition in `agents.template.md` when inserting the rules below.
   adequate behavior checks; trivial scaffolding uses an appropriate build or
   inspectable check rather than artificial tests. The independent read-only
   Reviewer judges acceptance, test adequacy, meaningful coverage gaps, test
-  weakening/skips, and `ponytail` simplicity within the current scope.
+  weakening/skips, and unnecessary complexity within the current scope.
 - For each authorized Feature or bug, create or reuse one task branch before
   planning or implementation: `<app-name>/<kind>/<id>-<slug>`. Use the actual
   Feature/issue ID and approved work kind, such as `feature`, `bug`, or

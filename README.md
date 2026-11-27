@@ -23,8 +23,7 @@ they link back to the collection `README.md` rather than duplicating it.
 For a one-off consult or review by another model, see
 [`cli-worker`](skills/coding/cli-worker/SKILL.md); for formal multi-stage
 development with independent reviews, see
-[`stage-team`](skills/coding/stage-team/SKILL.md). The Chinese
-[Cross-agent guide](skills/coding/_doc/cross-agent-guide.md) is historical.
+[`stage-team`](skills/coding/stage-team/SKILL.md).
 
 Reusable development tools are listed under [`tools/`](tools/README.md), including the [SQLFluff formatting package](tools/sqlfluff/README.md).
 

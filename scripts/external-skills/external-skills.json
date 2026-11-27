@@ -2,13 +2,6 @@
     "schemaVersion": 1,
     "skills": [
         {
-            "name": "ponytail",
-            "repository": "https://github.com/DietrichGebert/ponytail.git",
-            "branch": "main",
-            "skillPath": "skills/ponytail",
-            "licensePath": "LICENSE"
-        },
-        {
             "name": "archify",
             "repository": "https://github.com/tt-a1i/archify.git",
             "branch": "main",
@@ -16,10 +9,10 @@
             "licensePath": "LICENSE"
         },
         {
-            "name": "shuorenhua",
-            "repository": "https://github.com/MrGeDiao/shuorenhua.git",
+            "name": "humanizer",
+            "repository": "https://github.com/blader/humanizer.git",
             "branch": "main",
-            "skillPath": "skills/shuorenhua",
+            "skillPath": ".",
             "licensePath": "LICENSE"
         }
     ]

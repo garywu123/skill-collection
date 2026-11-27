@@ -181,7 +181,7 @@ CSS；报告 `S*`、`T*` 和 rendering checks。浏览器不可用时才报告�
 - Plan 的 `## Decisions` 记录一行变更原因和影响，开头的当前执行位置指向需要重跑的
   场景；组织要求变更单时只链接它，不另建 CR 文档。
 
-如果已在 `cross-agent` 中授权完成 F20，Orch 可以按同样的上游优先顺序协调这三次修订，
+如果已在 `stage-team` 中授权完成 F20，Lead 可以按同样的上游优先顺序协调这三次修订，
 只为实质的产品选择询问你。
 
 ### 2. 确认后再实现变化
@@ -195,11 +195,6 @@ CSS；报告 `S*`、`T*` 和 rendering checks。浏览器不可用时才报告�
 预期：只选择 Feature Delivery；输出代码、测试和实际结果。具体条件阻止继续时记录
 blocker，并把 Plan 与 Map 都设为 `blocked`；否则以验证证据决定 `in_progress` 或
 `verified`。
-
-在 `cross-agent` 中执行这一步时，Reviewer 还会收到该 revision 的测试变更摘要：
-被删除或改写的 F20 测试、新的 skip 或过滤参数、fixture 变化和检查的计数来源。摘要
-只是检测信号；没有检测到变化时，Reviewer 仍要对照修订后的 Plan 判断破损数量和隔离
-库位场景是否真正被测试和断言。
 
 ## 场景三：让既有 StockPilot 项目采用这套 Skills
 
@@ -305,7 +300,7 @@ Feature。
 每个子 Map 行按 `/feature-plan` 和 `/feature-delivery` 推进。Delivery 只更新 Plan 和
 Map 行；Roadmap 分配不算交付，某个 FS 需求至少被一行 Map 引用、且所有引用它的 Map
 行都 `verified` 后才视为交付。交付中发现 Spec 或 Architecture Design 有误时，Delivery
-停下报告，由你或已授权的 `cross-agent` Orch 依次 `/functional-spec` 或
+停下报告，由你或已授权的 `stage-team` Lead 依次 `/functional-spec` 或
 `/architecture-design`、`/feature-map`、`/feature-plan` 修订后再继续。
 
 ## 场景五：重开任务、增加 Feature、修改共享架构
