@@ -221,7 +221,15 @@ any session directly.
   host confirms a failure or STATUS.md records the child; a new Lead resolves
   it from the claim (the child's id) or the host's session list, does the
   model and effort check itself, writes `active:` and messages the child, and
-  asks the user when neither shows the child. One
+  asks the user when neither shows the child. A host may refuse the start
+  itself (Claude Desktop refuses `start_session` in a turn that a child's
+  message or report began): this is not a failure. The Lead keeps the pending
+  line, offers the same launch the host's way (Claude Desktop: a proposal
+  card), and tells the user in one line to start it or reply `continue`. On
+  `continue` it starts the session as above; a session the user started from
+  the card it resolves like a new Lead (session list, model and effort check,
+  `active:`). It never ends that turn without saying what waits on the user.
+  One
   stage session runs at a time; while it runs the Leads touch nothing in
   the checkout except STATUS.md (STATUS.md). The handoff is
   files and git only, so any host that can start a session or a CLI can be
