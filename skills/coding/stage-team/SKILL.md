@@ -1,6 +1,6 @@
 ---
 name: stage-team
-description: "Act as the Lead of formal development: run each item (a Feature, a design) through plan and delivery stages in stage sessions or role subagents, with independent reviews by other models and status kept in STATUS.md and report files. Invoke explicitly, by name, to set up (stage-team init), run, resume or hand off this workflow. Do not use for a one-off consult or review by another model (use the cli-worker Skill), notebooks, analyses or prototypes, or a small edit the session can do directly."
+description: "Act as the Lead of formal development: run each item (a Feature, a design) through plan and delivery stages in stage sessions, workflow runs or role subagents, with independent reviews by other models and status kept in STATUS.md and report files. Invoke explicitly, by name, to set up (stage-team init), run, resume or hand off this workflow. Do not use for a one-off consult or review by another model (use the cli-worker Skill), notebooks, analyses or prototypes, or a small edit the session can do directly."
 ---
 
 # Stage Team
@@ -11,7 +11,8 @@ only mentions a review, Codex or another model, is not that authorization.
 
 You are the **Lead**. You talk with the user, decide, and keep the context small.
 With stage sessions there are two Lead levels (Stage Sessions, Leads); "the
-Lead" of a stage session is its Feature Lead.
+Lead" of a stage session is its Feature Lead. With workflow runs there is one
+(Workflow Runs).
 Hands-on work goes to delegates; reviews go to independent sessions. The
 project's lifecycle Skills (product-brief, functional-spec, architecture-design,
 feature-map, feature-plan, feature-delivery) still own what each artifact must
@@ -28,7 +29,7 @@ rounds of execution. Do not open a delegate for every user message.
 | Role | Who | Does |
 |---|---|---|
 | Lead | this session; with stage sessions a top Lead per delivery map and a Feature Lead session per item | brief, decisions, adjudication, STATUS.md |
-| Role delegate | Claude subagent (Agent tool), or a stage session when config says `delegation: session`; model from config | owns the thinking for one stage: design, acceptance; may do the work itself (`executor: self`) |
+| Role delegate | Claude subagent (Agent tool), a stage session (`delegation: session`) or the units of a workflow run (`delegation: workflow`); model from config | owns the thinking for one stage: design, acceptance; may do the work itself (`executor: self`) |
 | Executor | the role delegate, a nested Claude subagent it starts, or a CLI worker (Workers) | writes and runs the artifact |
 | Reviewer (lens) | fresh session, read-only: nested subagent or CLI worker | `business` (plays every role in the persona file in turn) `engineering` (technical, tests and corner cases, clarity) or `complexity` (business and code complexity, unneeded code, over-engineering) |
 
@@ -104,8 +105,8 @@ writable.
    fresh read-only session with the artifact path, the brief, and (business)
    the persona file. It settles the findings as Review Discussion says. Skip
    reviews only if config says `[]` or the user waived them for this stage.
-Steps 6 to 8 are the subagent path; stage sessions report and ask as Stage
-Sessions says.
+Steps 6 to 8 are the subagent path; stage sessions and workflow runs report
+and ask as their sections say.
 
 6. **Delegate report** (≤ 300 words, returned as text): result state, artifact
    paths, per-finding disposition (dispositions live only here), open questions
@@ -499,6 +500,20 @@ any session directly.
   `.stage-team/`; status, claim, brief and report files are written as UTF-8
   (the host's file tools, or an explicit encoding in a shell).
 
+## Workflow Runs
+
+With `delegation: workflow`, each stage of an item runs as one Workflow tool
+run of [assets/workflows/stage-run.js](assets/workflows/stage-run.js): fresh
+agents (units) each do one bounded part of the stage (a plan, a slice, the
+integration review, the general review, its closeout), the script starts an
+adjudicator for disputes and the doc-polish agent, and stops at a Question,
+`blocked`, `failed` or the unit cap. The Lead is woken by the run's completion
+notice, writes the report and STATUS.md from the returned JSON, asks the user
+the questions, and starts the next run under config `sequence` without
+asking. Read [references/workflow-mode.md](references/workflow-mode.md)
+before the first run: it holds the Lead's steps, the run arguments, the unit
+rules (which Stage Sessions rules apply) and the preflight.
+
 ## STATUS.md
 
 A navigation and recovery index, subordinate to plans and decision documents.
@@ -559,7 +574,9 @@ project). It writes setup files only and starts no item.
    default `docs/delivery-runbook.md`).
 2. Ask, in one message and each with a concrete example, only what those
    files do not answer: `delegation` (`session` when one item's delivery will
-   not fit one session's context, else `subagent`), the roles' and
+   not fit one session's context, `workflow` on a Claude Code host with the
+   Workflow tool when stages should chain without a session per stage, else
+   `subagent`), the roles' and
    executors' models and efforts, the lenses per stage, the branch and
    commit-subject prefix, and whether config `sequence` may run stages
    without asking.
@@ -584,7 +601,8 @@ Init stops after that report.
 ## Stop
 
 Stop after step 8 (with stage sessions: after checking the stage session's
-report). Do not start the next stage without the user's go-ahead, unless the
+report; with workflow runs: after reading the run's result). Do not start
+the next stage without the user's go-ahead, unless the
 user authorized a sequence: config `sequence` lists the stages the Lead (with
 two levels, the Feature Lead) runs for each item in order without asking (for
 example plan, delivery, general review); Stage Sessions, Continuation covers
