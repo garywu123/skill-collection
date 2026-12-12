@@ -6,8 +6,10 @@ Assembles the stage-team plugin for one host into plugins/stage-team/dist/<platf
 Copies, in order: plugins/stage-team/shared/, skills/coding/cli-worker/ to
 skills/cli-worker/, then plugins/stage-team/platforms/<platform>/ as an
 overlay. A file that exists in two sources is an error, so every file has one
-source. Deletes only its own dist/<platform>/ before writing. Python caches
-are skipped. -Platform all builds every folder under platforms/.
+source. When plugins/stage-team/marketplace/<platform>/ exists, it is copied to
+dist/<platform>/, so that folder is a local marketplace for the built plugin.
+Deletes only its own dist/<platform>/ before writing. Python caches are
+skipped. -Platform all builds every folder under platforms/.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File scripts/build-plugin/Build-Plugin.ps1 -Platform antigravity
@@ -45,5 +47,7 @@ foreach ($name in $names) {
     Copy-Source (Join-Path $plugin 'shared') $out $seen 'shared'
     Copy-Source (Join-Path $repo 'skills\coding\cli-worker') (Join-Path $out 'skills\cli-worker') $seen 'cli-worker'
     Copy-Source $source $out $seen "platforms/$name"
+    $market = Join-Path $plugin "marketplace\$name"
+    if (Test-Path $market -PathType Container) { Copy-Source $market $distPlatform @{} "marketplace/$name" }
     "built $name -> $out ($($seen.Count) files)"
 }

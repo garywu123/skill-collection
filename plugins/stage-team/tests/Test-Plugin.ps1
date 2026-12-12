@@ -6,9 +6,10 @@ Static checks and tests for the stage-team plugin; run after Build-Plugin.ps1.
 Checks every built platform under plugins/stage-team/dist/: relative Markdown
 links resolve, skill frontmatter has only name and description (name matches
 the folder, description at most 1,024 characters), word budgets hold, JSON
-parses, the Antigravity manifest uses only schema keys, and Python compiles
-(top-level await allowed for the runner). Checks that shared/ names no host
-mechanism. Then runs the runner cases and the cli-worker name guard check.
+parses, the Antigravity and Claude manifests use only known keys, and Python
+compiles (top-level await allowed for the runner). Checks that shared/ names
+no host mechanism. Then runs the runner cases (Python and, with node, the
+Claude workflow), the Claude hook tests and the cli-worker name guard check.
 Exits with the number of failures.
 #>
 $ErrorActionPreference = 'Stop'
@@ -26,6 +27,8 @@ $budgets = @{
 }
 $manifestKeys = '$schema', 'name', 'displayName', 'description', 'version', 'logo', 'suggestedPrompts', 'skills',
     'disabled', 'author', 'homepage', 'repository', 'license', 'keywords', 'extensions'
+$claudeKeys = 'name', 'displayName', 'version', 'description', 'author', 'homepage', 'repository', 'license',
+    'keywords', 'engines'
 
 $builds = @(Get-ChildItem $dist -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'stage-team' })
 if (-not $builds) { Fail 'no build under dist/; run scripts/build-plugin/Build-Plugin.ps1 first' }
@@ -63,6 +66,11 @@ foreach ($root in $builds) {
             $extra = @($obj.PSObject.Properties.Name | Where-Object { $_ -notin $manifestKeys })
             if ($extra) { Fail "plugin.json has keys outside the schema: $($extra -join ', ')" }
         }
+        if ($platform -eq 'claude' -and $j.FullName -eq (Join-Path $root '.claude-plugin\plugin.json')) {
+            $extra = @($obj.PSObject.Properties.Name | Where-Object { $_ -notin $claudeKeys })
+            if ($extra) { Fail ".claude-plugin/plugin.json has unexpected keys: $($extra -join ', ')" }
+            if ($obj.name -ne 'stage-team') { Fail ".claude-plugin/plugin.json name is not stage-team" }
+        }
     }
     foreach ($py in Get-ChildItem $root -Recurse -Filter *.py) {
         & python -c "import ast,sys; compile(open(sys.argv[1],encoding='utf-8').read(), sys.argv[1], 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)" $py.FullName
@@ -81,6 +89,14 @@ foreach ($f in Get-ChildItem (Join-Path $plugin 'shared') -Recurse -File) {
 "== runner cases"
 & python (Join-Path $PSScriptRoot 'run_py_cases.py')
 if ($LASTEXITCODE) { Fail 'runner cases' }
+if (Get-Command node -ErrorAction SilentlyContinue) {
+    "== Claude runner cases"
+    & node (Join-Path $PSScriptRoot 'run_js_cases.mjs')
+    if ($LASTEXITCODE) { Fail 'Claude runner cases' }
+} else { Fail 'node not found: Claude runner cases not run' }
+"== Claude hooks"
+& python (Join-Path $PSScriptRoot 'test_hooks.py')
+if ($LASTEXITCODE) { Fail 'Claude hooks' }
 "== cli-worker name guard"
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-WorkerNameGuard.ps1')
 if ($LASTEXITCODE) { Fail 'cli-worker name guard' }

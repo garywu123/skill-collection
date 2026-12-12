@@ -1,0 +1,12 @@
+{
+  "name": "skill-collection-local",
+  "description": "Local builds of this repository's plugins (scripts/build-plugin/Build-Plugin.ps1).",
+  "owner": { "name": "skill-collection" },
+  "plugins": [
+    {
+      "name": "stage-team",
+      "source": "./stage-team",
+      "description": "Lead formal development through plan, delivery and general review stages with independent reviewers."
+    }
+  ]
+}

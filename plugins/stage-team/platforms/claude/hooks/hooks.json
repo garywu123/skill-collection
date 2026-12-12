@@ -1,0 +1,20 @@
+{
+  "description": "stage-team: in a project with .stage-team/config.yaml only, tells each session its id, adds context size notes for the Lead or stage session, and caps concurrent subagents (limits.max_concurrent_agents). Elsewhere every hook exits at once with no output.",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "python \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/stage_hooks.py\" session", "timeout": 10 } ] }
+    ],
+    "PostToolUse": [
+      { "hooks": [ { "type": "command", "command": "python \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/stage_hooks.py\" guard", "timeout": 10 } ] }
+    ],
+    "SubagentStart": [
+      { "hooks": [ { "type": "command", "command": "python \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/stage_hooks.py\" limit", "timeout": 10 } ] }
+    ],
+    "SubagentStop": [
+      { "hooks": [ { "type": "command", "command": "python \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/stage_hooks.py\" limit", "timeout": 10 } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Agent", "hooks": [ { "type": "command", "command": "python \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/stage_hooks.py\" limit", "timeout": 10 } ] }
+    ]
+  }
+}

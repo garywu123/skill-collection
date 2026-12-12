@@ -91,6 +91,13 @@
     {"name": "writer units get the writer's model tier and agent",
      "calls": [{"unit": {"result": "done-reviewed", "next": "none"}, "expect_model": "pro", "expect_agent": "stage-writer", "prompt_has": ["from C:/p/.agents/plugins/stage-team/skills/stage-team"]}],
      "expect": {"result": "done-reviewed"}},
+    {"name": "effort is passed where the host takes one (Claude Code; the Antigravity runner ignores it)",
+     "args": {"writer": {"model": "sonnet", "effort": "high"}, "judge": {"model": "opus", "effort": "xhigh"}},
+     "calls": [
+       {"unit": {"disputes": ["E7"]}, "expect_model": "sonnet", "expect_effort": "high"},
+       {"judge": {"decisions": [{"finding": "E7", "decision": "close", "reason": "out of scope"}]}, "expect_model": "opus", "expect_effort": "xhigh"},
+       {"unit": {"result": "done-reviewed", "next": "none"}, "prompt_has": ["close: E7"]}],
+     "expect": {"result": "done-reviewed"}},
     {"name": "preflight alone",
      "args": {"stage": null, "preflight": true},
      "calls": [{"preflight": {"ok": true, "checks": [{"check": "codex consult", "ok": true, "observed": "2"}]}}],
