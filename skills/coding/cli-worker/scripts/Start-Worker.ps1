@@ -3,11 +3,11 @@
 Starts one CLI worker, registers it, and checks that it really started.
 
 .DESCRIPTION
--Provider selects the CLI: codex (`codex exec`) or agy (Antigravity `agy -p`,
-read-only only). A provider is one branch in the provider switch below: its
+-Provider selects the CLI: codex (`codex exec`), agy (Antigravity `agy -p`,
+read-only only), or claude (Claude Code `claude -p`). A provider is one branch in the provider switch below: its
 arguments, how its answer reaches the -o file, and the log pattern of its
 session id. The CLI's path comes from $env:USERPROFILE\.cli-worker\providers.json
-(`{"codex": "<path>", "agy": "<path>"}`) when it names the provider, else from PATH.
+(`{"codex": "<path>", "agy": "<path>", "claude": "<path>"}`) when it names the provider, else from PATH.
 Writes a run record to $env:LOCALAPPDATA\cli-worker\runs\<Name>.json as
 starting, with a new start_id and start_deadline_utc -StartCheckSeconds ahead
 (at least 30 s), launches Invoke-WorkerRun.ps1 -StartId <start_id> (which runs
@@ -52,7 +52,7 @@ param(
     [string] $WorkDir,
     [ValidatePattern('^[A-Za-z0-9._-]+$')] [string] $ResumeFrom,
     [Parameter(Mandatory)] [string] $PromptFile,
-    [ValidateSet('codex', 'agy')] [string] $Provider = 'codex',
+    [ValidateSet('codex', 'agy', 'claude')] [string] $Provider = 'codex',
     [ValidateSet('read-only', 'workspace-write')] [string] $Sandbox = 'read-only',
     [string] $Model,
     [string] $Effort,
@@ -111,9 +111,9 @@ if ($ResumeFrom) {
         throw "-SkipGitRepoCheck differs from run '$ResumeFrom' ($prevSkip); a resumed run keeps its settings."
     }
     # A setting the earlier run left to the user's config is unknown: name it, never guess it.
-    # An agy model id carries its effort (gemini-4-neon-high), so agy needs only the model.
+    # An agy model id carries its effort (gemini-4-neon-high), and claude effort is optional, so they need only the model.
     foreach ($pair in @(@('Model', 'model'), @('Effort', 'effort'))) {
-        if ($prev.tool -eq 'agy' -and $pair[0] -eq 'Effort') { continue }
+        if ($prev.tool -in 'agy', 'claude' -and $pair[0] -eq 'Effort') { continue }
         if (-not $prev.($pair[1]) -and -not $PSBoundParameters.ContainsKey($pair[0])) {
             throw "Run '$ResumeFrom' recorded no $($pair[1]) (it used the user's config); pass -$($pair[0]) with the value it ran with."
         }
@@ -121,7 +121,7 @@ if ($ResumeFrom) {
     $Provider = $prev.tool; $Sandbox = $prev.sandbox
     if ($prev.model) { $Model = $prev.model }
     if ($prev.effort) { $Effort = $prev.effort }
-    if ([string]::IsNullOrWhiteSpace($Model) -or ($Provider -ne 'agy' -and [string]::IsNullOrWhiteSpace($Effort))) {
+    if ([string]::IsNullOrWhiteSpace($Model) -or ($Provider -notin 'agy', 'claude' -and [string]::IsNullOrWhiteSpace($Effort))) {
         throw "A resumed run needs a model and an effort; pass the values run '$ResumeFrom' ran with."
     }
     $WorkDir = $prev.workdir; $SkipGitRepoCheck = $prevSkip
@@ -173,6 +173,25 @@ switch ($Provider) {
         $sessionPattern = '"conversation_id":"([0-9a-f-]{36})"'
         # agy prints its answer only in the final result event; the runner writes it to -o.
         $answerFrom = 'agy-stream-json'
+    }
+    'claude' {
+        $cliArgs = @('-p', $ask, '--output-format', 'stream-json', '--verbose', '--permission-prompts', 'none')
+        if ($Sandbox -eq 'read-only') {
+            $cliArgs += @(
+                '--permission-mode', 'plan',
+                '--disallowedTools', 'Edit,Write,NotebookEdit',
+                '--allowedTools', 'Read,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(git ls-files:*)'
+            )
+        } else {
+            $cliArgs += @('--permission-mode', 'acceptEdits')
+        }
+        if ($ResumeFrom) { $cliArgs += @('--resume', $conversation) }
+        else { foreach ($d in $AddDir) { $cliArgs += @('--add-dir', $d) } }
+        if ($Model)  { $cliArgs += @('--model', $Model) }
+        if ($Effort) { $cliArgs += @('--effort', $Effort) }
+        $sessionPattern = '"session_id":"([0-9a-f-]{36})"'
+        # claude prints its answer in the final type=result event; the runner writes it to -o.
+        $answerFrom = 'claude-stream-json'
     }
 }
 $startId = [guid]::NewGuid().ToString('N')

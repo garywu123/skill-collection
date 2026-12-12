@@ -5,9 +5,9 @@ Runs the CLI command of one run record; started by Start-Worker.ps1.
 .DESCRIPTION
 Runs the record's CLI (its command, else its tool, and args) through cmd.exe
 with stdin from NUL, so the CLI never waits for input. Output goes to the window
-and to the log. A record with answer_from agy-stream-json gets its answer from
-the log's final result event: a SUCCESS result's response is written to the -o
-file; any other status leaves -o empty (failed). It writes the record only
+and to the log. A record with answer_from agy-stream-json or claude-stream-json gets its answer from
+the log's final result event: a successful result's text is written to the -o
+file; any error or other status leaves -o empty (failed). It writes the record only
 while the record carries its -StartId. Under the record's lock it re-reads the
 record and, only if it is still starting, carries -StartId and is not past
 start_deadline_utc, records its own PID, the PID's start time and running.
@@ -62,8 +62,8 @@ $cmdFile = [IO.Path]::ChangeExtension($run.log, '.cmd')
 $cd = if ($run.workdir) { "cd /d `"$($run.workdir)`" || exit /b 2`r`n" } else { '' }
 Set-Content -Path $cmdFile -Value "@echo off`r`n$cd$line" -Encoding Default
 
-# agy writes UTF-8 JSON; read it as such so a non-ASCII answer survives.
-if ($run.answer_from -eq 'agy-stream-json') { [Console]::OutputEncoding = [Text.Encoding]::UTF8 }
+# agy and claude write UTF-8 JSON; read it as such so non-ASCII answers survive.
+if ($run.answer_from -in 'agy-stream-json', 'claude-stream-json') { [Console]::OutputEncoding = [Text.Encoding]::UTF8 }
 cmd.exe /d /c "`"$cmdFile`"" | ForEach-Object {
     $_
     Add-Content -Path $run.log -Value $_ -Encoding UTF8
@@ -76,6 +76,18 @@ if ($run.answer_from -eq 'agy-stream-json') {
     $res = if ($final) { try { ($final | ConvertFrom-Json).result } catch { $null } }
     if ($res -and $res.status -eq 'SUCCESS' -and $res.response) {
         [IO.File]::WriteAllText($run.out, $res.response, (New-Object Text.UTF8Encoding $false))
+    }
+}
+if ($run.answer_from -eq 'claude-stream-json') {
+    $res = $null
+    Get-Content -LiteralPath $run.log -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {
+        if ($_ -like '*"type":"result"*') {
+            $obj = try { $_ | ConvertFrom-Json } catch { $null }
+            if ($obj -and $obj.type -eq 'result') { $res = $obj }
+        }
+    }
+    if ($res -and (-not $res.is_error) -and $res.subtype -eq 'success' -and $res.result) {
+        [IO.File]::WriteAllText($run.out, $res.result, (New-Object Text.UTF8Encoding $false))
     }
 }
 

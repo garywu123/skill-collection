@@ -1,7 +1,7 @@
 # CLI Workers
 
-Verified on Windows with codex-cli 0.171.0, agy 1.5.29 and Windows PowerShell
-5.1. Check `codex exec --help` or `agy --help` on a new host before relying on
+Verified on Windows with codex-cli 0.177.3, agy 1.5.29, Claude Code 2.1.346 and Windows PowerShell
+5.1. Check `codex exec --help`, `agy --help`, or `claude --help` on a new host before relying on
 a flag.
 
 ## Providers
@@ -10,6 +10,7 @@ a flag.
 |---|---|---|---|---|
 | Codex | `codex` | `codex exec` | `-o <LogDir>/<name>.out.md` | log line `session id: ...` |
 | Antigravity (Gemini and the other models `agy models` lists) | `agy` | `agy -p --output-format stream-json` | the runner writes the final `result` event's `response` | `"conversation_id"` in the log |
+| Claude Code (`opus`, `sonnet`, or full model id) | `claude` | `claude -p --output-format stream-json --verbose` | the runner writes the final `result` event's `result` | `"session_id"` in the log |
 
 Where each CLI lives is machine-local: `%USERPROFILE%\.cli-worker\providers.json`
 maps a provider to its executable, and a provider it does not name is looked
@@ -17,7 +18,7 @@ up on PATH; a named path that does not exist stops the start. Create it once
 per machine, never in a repository:
 
 ```json
-{ "codex": "C:\\path\\to\\codex.exe", "agy": "C:\\path\\to\\agy.exe" }
+{ "codex": "C:\\path\\to\\codex.exe", "agy": "C:\\path\\to\\agy.exe", "claude": "C:\\path\\to\\claude.exe" }
 ```
 
 To add a provider (for example Copilot CLI), add one branch to
@@ -56,11 +57,22 @@ response, leaves `-o` empty, so the run is `failed`.
 The prompt is always `Read and follow the brief at <path>`; the brief file
 holds the task.
 
+## Claude Flags
+
+| Need | Flags (`Start-Worker.ps1` builds them) |
+|---|---|
+| Read-only (default) | `claude -p "<prompt>" --output-format stream-json --verbose --permission-prompts none --permission-mode plan --disallowedTools Edit,Write,NotebookEdit --allowedTools "Read,Glob,Grep,Bash(git status:*),..." --model <model> [--effort <effort>]` |
+| Writes (`-Sandbox workspace-write`) | `claude -p "<prompt>" --output-format stream-json --verbose --permission-prompts none --permission-mode acceptEdits --model <model> [--effort <effort>]` |
+| Extra readable folder | `--add-dir <dir>` (`-AddDir`) |
+| Continue a conversation | `--resume <id>` (`-ResumeFrom`, Resume) |
+
+`-Model` takes a Claude Code alias (`opus`, `sonnet`) or full model id; `-Effort` is optional (`low`, `medium`, `high`, `xhigh`, `max`). `--permission-prompts none` denies any action that would prompt rather than hanging. Under `workspace-write`, file edits auto-approve via `acceptEdits`, while shell commands follow the user's Claude Code settings/allow rules. An error result (`is_error: true`) or empty `result` leaves `-o` empty, so the run is `failed`.
+
 ## Resume
 
 `Start-Worker.ps1 -Name <new run> -ResumeFrom <run> -PromptFile <reply>`
-continues `<run>`'s conversation (`codex exec resume <session id>` or `agy
---conversation <id>`, never `--last`) as a new run: its own record (`resumed_from`, `conversation`), log
+continues `<run>`'s conversation (`codex exec resume <session id>`, `agy
+--conversation <id>`, or `claude --resume <id>`, never `--last`) as a new run: its own record (`resumed_from`, `conversation`), log
 and `-o` answer, so earlier answers stay; Wait, Status and Stop work as for
 any run. The earlier run must be final with confirmed cleanup and have a
 session id; no other run of the conversation may be live or stopped without
@@ -160,7 +172,7 @@ its PID is the terminal's, not the worker's.
   a child that left the tree, is not covered (no Windows job object). With
   `cleanup: unconfirmed`, `stop overdue`, `unreadable`, or a run `failed`
   with `runner gone`, do the cleanup check: look for a CLI process
-  (`codex.exe`, `agy.exe`) left with the worker's workdir and stop any you find.
+  (`codex.exe`, `agy.exe`, `claude.exe`) left with the worker's workdir and stop any you find.
   Then write a cleanup receipt where the caller keeps durable notes (run
   name, the record's text or, if unreadable, that fact, its `Get-FileHash`,
   and what the check found), and only after that run
