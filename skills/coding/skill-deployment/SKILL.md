@@ -1,6 +1,6 @@
 ---
 name: skill-deployment
-description: Repository-local guidance for deploying this Skill Collection's explicitly configured skills to Claude Code and Codex/Agents. Each deployment clears the selected target directory, except configured platform-managed entries, before copying Skills. Use only while working in this Skill Collection when the user asks to deploy, synchronize, preview, or clean its machine-wide skills. Do not deploy this Skill itself, use it from another workspace, or use it for arbitrary skill directories.
+description: Repository-local guidance for deploying this Skill Collection's explicitly configured skills to Claude Code and Codex/Agents, and its plugins through each host's plugin manager. Each Skill deployment clears the selected target directory, except configured platform-managed entries, before copying Skills. Use only while working in this Skill Collection when the user asks to deploy, synchronize, preview, or clean its machine-wide skills or plugins. Do not deploy this Skill itself, use it from another workspace, or use it for arbitrary skill directories.
 ---
 
 # Skill Deployment
@@ -47,6 +47,13 @@ say otherwise:
 | Claude Code | `~/.claude/skills` |
 | Codex / Agents | `~/.agents/skills` |
 
+A mapping deploys to every target unless it lists `targets` (`claude`,
+`agents`). A Skill that a host gets from a plugin is limited to the other
+targets, so the host never lists it twice; for example `"targets": ["agents"]`
+when Claude Code gets it from a plugin. Skills that every host gets from a
+plugin are not mapped (`stage-team` and `cli-worker` come only from the
+`stage-team` plugin).
+
 ## Procedure
 
 1. Read `scripts/deploy-skill/deploy-skills.json` and the configured external
@@ -64,7 +71,7 @@ say otherwise:
    in `preservedEntryNames`. When the preview lists a third-party or
    platform-managed entry as `will be cleared`, add its name there before deploying.
 4. If an intended local Skill is missing from `skills`, add its explicit
-   `source` and frontmatter `name`. Add a public Skill only with an HTTPS
+   `source` and frontmatter `name`, and `targets` when it must skip a target. Add a public Skill only with an HTTPS
    repository, branch, repository-relative `skillPath`, matching frontmatter
    name, and license path when the upstream provides one. If an old collection
    Skill needs an initial cleanup, add only its verified name to
@@ -80,6 +87,18 @@ Use `-Target claude` or `-Target agents` when the user
 requests one platform only. Do not use a blanket deletion command, or delete a
 Skill that is not recorded by the manifest or explicit retirement list.
 
+## Plugins
+
+Plugins are never copied into a Skill directory. `scripts/deploy-plugin/Deploy-Plugins.ps1`
+installs those listed in `scripts/deploy-plugin/deploy-plugins.json` on their
+`targets`. For `claude` it builds `plugins/<name>/dist/claude/`, adds that
+folder as a user-scope local marketplace, and installs the plugin in user
+scope when missing; later builds are read in place after a restart or
+`/reload-plugins`. Other targets are not supported yet. Run it with
+`-ListOnly` first and report the planned marketplace and install changes;
+deploy on the user's go-ahead. A Skill moved into a plugin gets `targets`
+without that host in `deploy-skills.json` (Procedure, step 4).
+
 ## Validation
 
 Run this preview before every write:
@@ -87,6 +106,7 @@ Run this preview before every write:
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/external-skills/Sync-ExternalSkills.ps1 -ListOnly
 powershell -ExecutionPolicy Bypass -File scripts/deploy-skill/Deploy-Skills.ps1 -ListOnly
+powershell -ExecutionPolicy Bypass -File scripts/deploy-plugin/Deploy-Plugins.ps1 -ListOnly
 ```
 
 After sync or deployment, run both previews again. The result must show the

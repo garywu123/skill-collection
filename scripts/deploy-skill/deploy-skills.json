@@ -2,6 +2,7 @@
     "externalSkillConfigPath": "scripts/external-skills/external-skills.json",
     "preservedEntryNames": [
         "synced",
+        ".trash",
         "amazon-bedrock",
         "aws-ai-ml",
         "aws-auth",
@@ -86,14 +87,6 @@
         {
             "source": "skills/coding/document-simplification",
             "name": "document-simplification"
-        },
-        {
-            "source": "skills/coding/cli-worker",
-            "name": "cli-worker"
-        },
-        {
-            "source": "skills/coding/stage-team",
-            "name": "stage-team"
         },
         {
             "source": "skills/coding/skill-authoring",

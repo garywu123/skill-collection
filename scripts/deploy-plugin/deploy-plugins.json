@@ -1,0 +1,6 @@
+{
+    "_comment": "Plugins this repository installs machine-wide, and on which hosts (Deploy-Plugins.ps1). targets: claude.",
+    "plugins": [
+        { "name": "stage-team", "targets": ["claude"] }
+    ]
+}

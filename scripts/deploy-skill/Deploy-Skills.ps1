@@ -14,6 +14,11 @@
     entries listed in `preservedEntryNames`, such as third-party Skills and the
     Claude desktop app's `synced` folder, which are never removed.
 
+    A local mapping may list `targets` (`claude`, `agents`); it is then copied
+    only to those targets and cleared from the others. Without `targets` it
+    goes to every target. Example: a Skill that Claude Code gets from a plugin
+    uses "targets": ["agents"].
+
     The deployed folder name comes from the SKILL.md frontmatter `name` field,
     so repository ordering prefixes are not copied
     (`10.product-brief` -> `product-brief`).
@@ -190,10 +195,19 @@ foreach ($mapping in @($skillConfig.skills)) {
         throw "Configured name '$($mapping.name)' does not match SKILL.md name '$($nameMatch.Groups[1].Value)': $($mapping.source)"
     }
 
+    $skillTargets = @('claude', 'agents')
+    if ($mapping.PSObject.Properties['targets']) {
+        $skillTargets = @($mapping.targets)
+        if ($skillTargets.Count -eq 0 -or @($skillTargets | Where-Object { $_ -notin @('claude', 'agents') }).Count -gt 0) {
+            throw "Skill mapping '$($mapping.name)' has invalid targets (use claude and/or agents): $($skillTargets -join ', ')"
+        }
+    }
+
     $skillFolders += [pscustomobject]@{
         Source        = $source
         SourceName    = Split-Path $source -Leaf
         DeployName    = $mapping.name
+        Targets       = $skillTargets
         SourceType    = 'local'
         Available     = $true
         Repository    = $null
@@ -231,6 +245,9 @@ if ($ListOnly) {
     $externalSyncParameters['ListOnly'] = $true
 }
 $externalSkillFolders = @(& $externalSyncScript @externalSyncParameters)
+foreach ($externalSkill in $externalSkillFolders) {
+    $externalSkill | Add-Member -NotePropertyName Targets -NotePropertyValue @('claude', 'agents') -Force
+}
 $skillFolders += $externalSkillFolders
 
 $duplicateSources = @($skillFolders | Group-Object Source | Where-Object Count -gt 1)
@@ -260,6 +277,7 @@ if ($overlappingPreservedNames.Count -gt 0) {
 Write-Host ""
 Write-Host "Configured skills:" -ForegroundColor Cyan
 foreach ($skill in $skillFolders) {
+    $targetNote = if (@($skill.Targets).Count -lt 2) { " [only $($skill.Targets -join ', ')]" } else { '' }
     if ($skill.SourceType -eq 'external') {
         $externalState = "external $($skill.SourceName)"
         if (-not $skill.Available) {
@@ -268,10 +286,10 @@ foreach ($skill in $skillFolders) {
         elseif ($skill.Commit) {
             $externalState += " at $($skill.Commit)"
         }
-        Write-Host "  - $($skill.DeployName) <- $externalState"
+        Write-Host "  - $($skill.DeployName) <- $externalState$targetNote"
     }
     else {
-        Write-Host "  - $($skill.DeployName) <- $($skill.SourceName)"
+        Write-Host "  - $($skill.DeployName) <- $($skill.SourceName)$targetNote"
     }
 }
 
@@ -282,6 +300,7 @@ $targets = [ordered]@{
     "Claude Code"    = $ClaudeSkillsPath
     "Codex / Agents" = $AgentsSkillsPath
 }
+$targetKeys = @{ "Claude Code" = 'claude'; "Codex / Agents" = 'agents' }
 
 $activeTargets = $targets.GetEnumerator() | Where-Object { $_.Value -ne "" }
 
@@ -388,6 +407,8 @@ $deployedCount = 0
 foreach ($entry in $activeTargets) {
     $toolName   = $entry.Key
     $targetRoot = $entry.Value
+    $targetSkills = @($skillFolders | Where-Object { $targetKeys[$toolName] -in $_.Targets })
+    $targetSkillNames = @($targetSkills | ForEach-Object { $_.DeployName })
 
     Write-Host ""
     Write-Host "=== $toolName ===" -ForegroundColor Cyan
@@ -395,7 +416,7 @@ foreach ($entry in $activeTargets) {
 
     $manifestPath = Join-Path $targetRoot '.skill-collection-deployment.json'
     $previousManagedSkillNames = Get-ManagedSkillNames -ManifestPath $manifestPath
-    $staleSkillNames = @($previousManagedSkillNames + $retiredSkillNames | Sort-Object -Unique | Where-Object { $_ -notin $activeSkillNames })
+    $staleSkillNames = @($previousManagedSkillNames + $retiredSkillNames | Sort-Object -Unique | Where-Object { $_ -notin $targetSkillNames })
 
     if ($ListOnly) {
         if (Test-Path -LiteralPath $targetRoot -PathType Container) {
@@ -408,7 +429,7 @@ foreach ($entry in $activeTargets) {
                 }
             }
         }
-        foreach ($skill in $skillFolders) {
+        foreach ($skill in $targetSkills) {
             if ($skill.Available) {
                 Write-Host "    + $($skill.DeployName)" -ForegroundColor Green
             }
@@ -424,7 +445,7 @@ foreach ($entry in $activeTargets) {
         Write-Host "    - $name (cleared)" -ForegroundColor DarkYellow
     }
 
-    foreach ($skill in $skillFolders) {
+    foreach ($skill in $targetSkills) {
         if (-not $skill.Available) {
             throw "Skill source is unavailable after synchronization: $($skill.DeployName)"
         }
@@ -451,8 +472,8 @@ foreach ($entry in $activeTargets) {
         $deployedCount++
     }
 
-    Write-ManagedSkillManifest -ManifestPath $manifestPath -ManagedSkillNames $activeSkillNames
+    Write-ManagedSkillManifest -ManifestPath $manifestPath -ManagedSkillNames $targetSkillNames
 }
 
 Write-Host ""
-Write-Host "Done. $($skillFolders.Count) skill(s) x $(@($activeTargets).Count) target(s) = $deployedCount deployment(s)." -ForegroundColor Yellow
+Write-Host "Done. $deployedCount skill deployment(s) to $(@($activeTargets).Count) target(s)." -ForegroundColor Yellow

@@ -43,9 +43,12 @@ skill-collection/
 │   ├── Install-Skills.ps1     # copy this repo's Skills into one target project
 │   ├── build-plugin/
 │   │   └── Build-Plugin.ps1   # assemble plugins/stage-team/dist/<host>/
+│   ├── deploy-plugin/
+│   │   ├── Deploy-Plugins.ps1 # build and install configured plugins machine-wide
+│   │   └── deploy-plugins.json
 │   └── deploy-skill/
 │       ├── Deploy-Skills.ps1  # sync configured Skills machine-wide
-│       └── deploy-skills.json # explicit local + external Skill mappings
+│       └── deploy-skills.json # explicit local + external Skill mappings and their targets
 └── skills/
     ├── coding/                # product-brief -> ... -> feature-delivery, plus utilities
     └── work/                  # crown-ppt
@@ -66,9 +69,11 @@ powershell -ExecutionPolicy Bypass -File scripts/Install-Skills.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/deploy-skill/Deploy-Skills.ps1 -ListOnly
+powershell -ExecutionPolicy Bypass -File scripts/deploy-plugin/Deploy-Plugins.ps1 -ListOnly
 ```
 
-Drop `-ListOnly` once the preview looks right.
+Drop `-ListOnly` once the preview looks right. On Claude Code, `stage-team`
+and `cli-worker` come from the `stage-team` plugin, not from `~/.claude/skills`.
 
 ## Adding or changing a Skill
 

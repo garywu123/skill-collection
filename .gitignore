@@ -8,6 +8,7 @@ scripts/external-skills/cache/
 # Generated platform-specific project copies of this repository's maintenance skill.
 .github/skills/
 .agents/skills/
+.claude/skills/
 
 # Generated Python artifacts are never source or historical documentation.
 __pycache__/

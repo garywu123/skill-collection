@@ -80,6 +80,7 @@ validation 写 `docs/plans/<topic>.md`，不需要 Brief、Map 或虚构的 Feat
 和 `complexity` 只读 review 可按阶段在 `.stage-team/config.yaml` 开关；reviewer 和写的一方是对等讨论，finding 先表态再在同一会话里 resume 来回，技术分歧由 Lead 裁决，只有业务或授权问题问用户。依赖只能单向：stage-team 点名
 `cli-worker` 并传入 log 目录，`cli-worker` 不知道 Lead、stage、claim 和 STATUS。persona 规则由 `product-brief` 的
 [`references/persona.md`](10.product-brief/references/persona.md) 定义。细节见 [`stage-team/SKILL.md`](stage-team/SKILL.md)。
+Claude Code 上 stage-team 和 cli-worker 以 [`stage-team` plugin](../../plugins/stage-team/README.md) 提供（`/stage-team:stage-team`）；`Deploy-Skills.ps1` 目前不部署这两个 standalone Skill，Codex 和 Antigravity 走哪条路还没定。
 
 变更只向下传播：Brief -> Spec -> Architecture/Testing Strategy -> Roadmap -> Map ->
 Plan -> 代码。交付发现上游文档有误或中途收到已授权的变更时，Delivery 停下受影响的
@@ -121,7 +122,7 @@ checklist、spec sync 或审批文档。Git 保存历史；文档只保存当前
 | [`simplification-review`](simplification-review/SKILL.md) | 对已有仓库做业务驱动的精简评审：先粗读仓库并按行业知识逐轮追问业务规模、精度、信任边界等约束（不限题数，每题附场景和推荐答案），确认后写入 Spec 或 Brief；再写评审计划（模块与跨模块调用链），之后每次只评审一个批次（先跨模块、后模块），批次开始先问专项问题，产出 findings；不改代码，选中的条目交给 `feature-plan` 或 `feature-delivery`；全部条目完成或否决、Change Plan 都交付后收尾，确认决定已进 owner 文档，内容已在 commit 中时删除评审文档 | `docs/reviews/00.review-plan.md` 与每批 `docs/reviews/<NN>.<slug>.md`（收尾时删除）；字数预算由 `scripts/Measure-ReviewDoc.ps1` 检查 |
 | [`document-simplification`](document-simplification/SKILL.md) | 显式调用，精简一两份已有文档：先以目标读者身份通读、找出读不通的地方；结构要变时先给用户看大纲，只改表达时直接重写；保留读者需要的事实，已定规则写进其 owner 文档，非阻塞的后续改进按项目已有 backlog 的规则处理，阻塞当前内容的问题写进 owner 的未决问题并问用户；HTML 另查渲染后的可读性和导航；references 给出常见形状和反例（数据分析、文件夹 README、通用反模式），不是模板；新反例只向用户提议，不自动写入 | 按需重写指定的 `.md` 或 `.html` 文件；报告每份的读者、结构、前后字数和移走内容的去向 |
 | [`skill-authoring`](skill-authoring/SKILL.md) | 创建或精简本仓库中的 Skill | 目标 Skill 及本能力表 |
-| [`skill-deployment`](skill-deployment/SKILL.md) | 将本仓库明确配置的 Skill 同步到 Copilot、Claude Code 和 Codex | 目标目录更新及受管清单 |
+| [`skill-deployment`](skill-deployment/SKILL.md) | 将本仓库明确配置的 Skill 按各自的 `targets` 同步到 Claude Code 和 Codex，并通过宿主的 plugin 管理器安装本仓库的 plugin | 目标目录更新及受管清单、plugin 安装 |
 
 ## 文档边界
 
