@@ -3,9 +3,11 @@
 Starts one CLI worker, registers it, and checks that it really started.
 
 .DESCRIPTION
--Provider selects the CLI; codex (`codex exec`) is the only one so far. A new
-provider is one more branch in the provider switch below: its arguments, the
-answer file it writes, and the log pattern of its session id.
+-Provider selects the CLI: codex (`codex exec`) or agy (Antigravity `agy -p`,
+read-only only). A provider is one branch in the provider switch below: its
+arguments, how its answer reaches the -o file, and the log pattern of its
+session id. The CLI's path comes from $env:USERPROFILE\.cli-worker\providers.json
+(`{"codex": "<path>", "agy": "<path>"}`) when it names the provider, else from PATH.
 Writes a run record to $env:LOCALAPPDATA\cli-worker\runs\<Name>.json as
 starting, with a new start_id and start_deadline_utc -StartCheckSeconds ahead
 (at least 30 s), launches Invoke-WorkerRun.ps1 -StartId <start_id> (which runs
@@ -41,7 +43,8 @@ earlier run added stay readable under read-only, not writable.
   -Sandbox read-only -Model gpt-6.2-astra -Effort high
 .\Start-Worker.ps1 -Name notebook-consult-1 -WorkDir D:\notes -PromptFile D:\tmp\ask.md `
   -Model gpt-6-astra -SkipGitRepoCheck
-.\Start-Worker.ps1 -Name astra-review-r1-reply-1 -ResumeFrom astra-review-r1 -PromptFile D:	mpeply.md
+.\Start-Worker.ps1 -Name astra-review-r1-reply-1 -ResumeFrom astra-review-r1 -PromptFile D:	mp
+eply.md
 #>
 [CmdletBinding()]
 param(
@@ -49,7 +52,7 @@ param(
     [string] $WorkDir,
     [ValidatePattern('^[A-Za-z0-9._-]+$')] [string] $ResumeFrom,
     [Parameter(Mandatory)] [string] $PromptFile,
-    [ValidateSet('codex')] [string] $Provider = 'codex',
+    [ValidateSet('codex', 'agy')] [string] $Provider = 'codex',
     [ValidateSet('read-only', 'workspace-write')] [string] $Sandbox = 'read-only',
     [string] $Model,
     [string] $Effort,
@@ -101,14 +104,16 @@ if ($ResumeFrom) {
     if ($PSBoundParameters.ContainsKey('WorkDir') -and (Resolve-Path $WorkDir).Path -ne $prev.workdir) {
         throw "-WorkDir differs from run '$ResumeFrom' ($($prev.workdir))."
     }
-    if ($AddDir) { throw "-AddDir is not available with -ResumeFrom (codex resume takes no extra folders)." }
+    if ($AddDir) { throw "-AddDir is not available with -ResumeFrom (a resumed conversation takes no extra folders)." }
     # Older records carry the skip flag only in their arguments.
     $prevSkip = if ($null -ne $prev.skip_git_repo_check) { [bool]$prev.skip_git_repo_check } else { @($prev.args) -contains '--skip-git-repo-check' }
     if ($PSBoundParameters.ContainsKey('SkipGitRepoCheck') -and [bool]$SkipGitRepoCheck -ne $prevSkip) {
         throw "-SkipGitRepoCheck differs from run '$ResumeFrom' ($prevSkip); a resumed run keeps its settings."
     }
     # A setting the earlier run left to the user's config is unknown: name it, never guess it.
+    # An agy model id carries its effort (gemini-4-neon-high), so agy needs only the model.
     foreach ($pair in @(@('Model', 'model'), @('Effort', 'effort'))) {
+        if ($prev.tool -eq 'agy' -and $pair[0] -eq 'Effort') { continue }
         if (-not $prev.($pair[1]) -and -not $PSBoundParameters.ContainsKey($pair[0])) {
             throw "Run '$ResumeFrom' recorded no $($pair[1]) (it used the user's config); pass -$($pair[0]) with the value it ran with."
         }
@@ -116,7 +121,7 @@ if ($ResumeFrom) {
     $Provider = $prev.tool; $Sandbox = $prev.sandbox
     if ($prev.model) { $Model = $prev.model }
     if ($prev.effort) { $Effort = $prev.effort }
-    if ([string]::IsNullOrWhiteSpace($Model) -or [string]::IsNullOrWhiteSpace($Effort)) {
+    if ([string]::IsNullOrWhiteSpace($Model) -or ($Provider -ne 'agy' -and [string]::IsNullOrWhiteSpace($Effort))) {
         throw "A resumed run needs a model and an effort; pass the values run '$ResumeFrom' ran with."
     }
     $WorkDir = $prev.workdir; $SkipGitRepoCheck = $prevSkip
@@ -125,6 +130,22 @@ if ($ResumeFrom) {
 } else {
     $WorkDir = (Resolve-Path $WorkDir).Path
 }
+# Where a CLI lives is machine-local: providers.json, else PATH; the record keeps the full path.
+$providerConfig = Join-Path $env:USERPROFILE '.cli-worker\providers.json'
+$command = $null
+if (Test-Path -LiteralPath $providerConfig) {
+    $command = (Get-Content -LiteralPath $providerConfig -Raw | ConvertFrom-Json).$Provider
+    if ($command -and -not (Test-Path -LiteralPath $command -PathType Leaf)) {
+        throw "$providerConfig names '$command' for $Provider, which does not exist."
+    }
+}
+if (-not $command) {
+    $found = Get-Command $Provider -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $found) { throw "No '$Provider' CLI on PATH; set its path in $providerConfig (cli.md, Providers)." }
+    $command = $found.Source
+}
+$answerFrom = $null
+$agySettings = $null
 switch ($Provider) {
     'codex' {
         if ($ResumeFrom) {
@@ -139,6 +160,19 @@ switch ($Provider) {
         if ($SkipGitRepoCheck) { $cliArgs += '--skip-git-repo-check' }
         $cliArgs += @('-o', $out, $ask)
         $sessionPattern = 'session id:\s*(\S+)'
+    }
+    'agy' {
+        # Headless agy denies whatever its settings do not allow; writes are denied outright.
+        if ($Sandbox -ne 'read-only') { throw 'Provider agy supports only -Sandbox read-only.' }
+        $agySettings = Join-Path $LogDir "$Name.agy-settings.json"
+        $cliArgs = @('-p', $ask, '--output-format', 'stream-json', '--settings', $agySettings)
+        if ($ResumeFrom) { $cliArgs += @('--conversation', $conversation) }
+        else { foreach ($d in $AddDir) { $cliArgs += @('--add-dir', $d) } }
+        if ($Model)  { $cliArgs += @('--model', $Model) }
+        if ($Effort) { $cliArgs += @('--effort', $Effort) }
+        $sessionPattern = '"conversation_id":"([0-9a-f-]{36})"'
+        # agy prints its answer only in the final result event; the runner writes it to -o.
+        $answerFrom = 'agy-stream-json'
     }
 }
 $startId = [guid]::NewGuid().ToString('N')
@@ -193,17 +227,34 @@ try {
         if ($old.state -eq 'starting' -and $oldDeadline -and $oldDeadline -gt (Get-Date).ToUniversalTime()) {
             throw "Run '$Name' is still starting. Wait for its start check or choose another name."
         }
+        # Names are machine-wide: a final record from another folder belongs to another caller.
+        if ($old.workdir -and $old.workdir -ne $WorkDir) {
+            throw "Run '$Name' already has a record for folder '$($old.workdir)', not '$WorkDir'. Choose a name with a caller prefix (for example '<checkout>-$Name')."
+        }
     }
     # A stale -o file or log could pass as this run's result, so one that cannot go stops the start.
-    foreach ($f in $out, $log) {
+    foreach ($f in @($out, $log, $agySettings) | Where-Object { $_ }) {
         if (Test-Path $f) {
             try { Remove-Item $f -Force -ErrorAction Stop }
             catch { throw "Cannot delete the old output '$f': $($_.Exception.Message) Close what holds it or choose another name." }
         }
     }
 
+    if ($agySettings) {
+        $readOnly = [ordered]@{
+            toolPermission = 'request-review'
+            permissions = [ordered]@{
+                allow = @('read_file(*)',
+                    'command(regex:git (status|diff|log|show|rev-parse|ls-files)( .*)?)',
+                    'command(regex:(Get-Content|Get-ChildItem|Select-String|Test-Path|Get-Item|Resolve-Path)( .*)?)')
+                deny = @('write_file(*)', 'edit_file(*)')
+            }
+        }
+        Set-Content -LiteralPath $agySettings -Value ($readOnly | ConvertTo-Json -Depth 4) -Encoding ASCII
+    }
     $run = [ordered]@{
         name = $Name; tool = $Provider; model = $Model; effort = $Effort; sandbox = $Sandbox
+        command = $command; answer_from = $answerFrom
         workdir = $WorkDir; prompt_file = $PromptFile; args = $cliArgs; session_pattern = $sessionPattern
         log = $log; out = $out; pid = $null; pid_started_utc = $null; state = 'starting'
         exit_code = $null; result = $null; cleanup = $null

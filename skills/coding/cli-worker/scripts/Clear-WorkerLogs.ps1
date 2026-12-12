@@ -7,7 +7,7 @@ For each run record whose name matches -Name (a wildcard, for example 'F34b-*')
 and whose log is in -LogDir (the run registry is shared by every project, so
 another project's runs of a similar name are skipped), under the record's lock
 (a record that stays locked is listed as kept, busy): when the run is final and no runner is alive, it deletes
-the run's log and the .cmd beside it. A done run qualifies; a failed, invalid or
+the run's log and the .cmd (and an agy run's settings file) beside it. A done run qualifies; a failed, invalid or
 stopped run only with -IncludeFailed (its log is the evidence of what went wrong),
 and a stopped run only with cleanup confirmed. The answer (.out.md) and the run
 record stay, so the answer can still be read and the run resumed (-ResumeFrom
@@ -57,7 +57,7 @@ foreach ($f in $files) {
             else { "state $($run.state)" }
         if ($reason) { "kept     $($run.name): $reason"; $kept++; continue }
 
-        $targets = @($run.log, [IO.Path]::ChangeExtension($run.log, '.cmd')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+        $targets = @($run.log, [IO.Path]::ChangeExtension($run.log, '.cmd'), [IO.Path]::ChangeExtension($run.log, '.agy-settings.json')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
         if (-not $targets) { "absent   $($run.name)"; continue }
         if ($PSCmdlet.ShouldProcess(($targets -join ', '), 'Delete')) {
             $targets | ForEach-Object { Remove-Item -LiteralPath $_ -Force }

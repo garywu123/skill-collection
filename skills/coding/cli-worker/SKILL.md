@@ -1,6 +1,6 @@
 ---
 name: cli-worker
-description: "Run one bounded task (a consult, a review, or an authorized edit) in another provider's model CLI (Codex today) as a tracked worker: write the brief, start it with closed stdin, wait, read the answer, stop and clean up. Use when the user asks to consult, ask or have another model look at or do something (for example 'discuss the design with Astra', 'have Codex review this notebook'), or when a workflow brief assigns a CLI worker. It has no Lead, stage, claim or status-file concept; the caller keeps those. Do not use for answering in the current session, for Claude subagents, or for running a formal multi-stage development workflow."
+description: "Run one bounded task (a consult, a review, or an authorized edit) in another provider's model CLI (Codex; Antigravity `agy` read-only) as a tracked worker: write the brief, start it with closed stdin, wait, read the answer, stop and clean up. Use when the user asks to consult, ask or have another model look at or do something (for example 'discuss the design with Astra', 'have Codex review this notebook'), or when a workflow brief assigns a CLI worker. It has no Lead, stage, claim or status-file concept; the caller keeps those. Do not use for answering in the current session, for Claude subagents, or for running a formal multi-stage development workflow."
 ---
 
 # CLI Worker
@@ -15,8 +15,9 @@ this Skill owns only how the worker is started, watched, read and closed.
 Resolve these before starting; ask only when one is missing and changes what
 the worker does.
 
-1. **Provider and model.** `codex` is the only supported provider
-   ([references/cli.md](references/cli.md), Providers). Use the model and
+1. **Provider and model.** `codex`, or `agy` for read-only tasks
+   ([references/cli.md](references/cli.md), Providers; CLI paths come from
+   the machine's `providers.json`, else PATH). Use the model and
    effort the user or the caller names; a nickname (for example "Astra") maps
    to a model id only through the user's words or the caller's config, never
    a guess.

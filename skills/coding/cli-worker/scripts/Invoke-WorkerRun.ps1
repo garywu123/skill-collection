@@ -3,8 +3,11 @@
 Runs the CLI command of one run record; started by Start-Worker.ps1.
 
 .DESCRIPTION
-Runs the record's CLI (its tool and args) through cmd.exe with stdin from
-NUL, so the CLI never waits for input. Output goes to the window and to the log. It writes the record only
+Runs the record's CLI (its command, else its tool, and args) through cmd.exe
+with stdin from NUL, so the CLI never waits for input. Output goes to the window
+and to the log. A record with answer_from agy-stream-json gets its answer from
+the log's final result event: a SUCCESS result's response is written to the -o
+file; any other status leaves -o empty (failed). It writes the record only
 while the record carries its -StartId. Under the record's lock it re-reads the
 record and, only if it is still starting, carries -StartId and is not past
 start_deadline_utc, records its own PID, the PID's start time and running.
@@ -50,7 +53,8 @@ if (-not $registered) { exit 1 }
 function ConvertTo-CmdArg([string] $a) {
     if ($a -match '[\s"&|<>^]') { '"' + ($a -replace '"', '\"') + '"' } else { $a }
 }
-$line = "$($run.tool) " + (($run.args | ForEach-Object { ConvertTo-CmdArg $_ }) -join ' ') + ' < NUL 2>&1'
+$exe = if ($run.command) { $run.command } else { $run.tool }
+$line = "$(ConvertTo-CmdArg $exe) " + (($run.args | ForEach-Object { ConvertTo-CmdArg $_ }) -join ' ') + ' < NUL 2>&1'
 # A .cmd file keeps the quoting exact; passing the line to cmd.exe directly re-quotes it.
 $cmdFile = [IO.Path]::ChangeExtension($run.log, '.cmd')
 # cd /d puts a resumed run (which takes no -C) in its working folder.
@@ -58,11 +62,22 @@ $cmdFile = [IO.Path]::ChangeExtension($run.log, '.cmd')
 $cd = if ($run.workdir) { "cd /d `"$($run.workdir)`" || exit /b 2`r`n" } else { '' }
 Set-Content -Path $cmdFile -Value "@echo off`r`n$cd$line" -Encoding Default
 
+# agy writes UTF-8 JSON; read it as such so a non-ASCII answer survives.
+if ($run.answer_from -eq 'agy-stream-json') { [Console]::OutputEncoding = [Text.Encoding]::UTF8 }
 cmd.exe /d /c "`"$cmdFile`"" | ForEach-Object {
     $_
     Add-Content -Path $run.log -Value $_ -Encoding UTF8
 }
 $code = $LASTEXITCODE
+
+if ($run.answer_from -eq 'agy-stream-json') {
+    $final = Get-Content -LiteralPath $run.log -Encoding UTF8 -ErrorAction SilentlyContinue |
+        Where-Object { $_ -like '{"event":"result"*' } | Select-Object -Last 1
+    $res = if ($final) { try { ($final | ConvertFrom-Json).result } catch { $null } }
+    if ($res -and $res.status -eq 'SUCCESS' -and $res.response) {
+        [IO.File]::WriteAllText($run.out, $res.response, (New-Object Text.UTF8Encoding $false))
+    }
+}
 
 # Judge the result before taking the lock, so the lock is held for the write only.
 $sid = if ($run.session_pattern) {

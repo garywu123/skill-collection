@@ -1,15 +1,26 @@
 # CLI Workers
 
-Verified on Windows with codex-cli 0.171.0 and Windows PowerShell 5.1. Check
-`codex exec --help` on a new host before relying on a flag.
+Verified on Windows with codex-cli 0.171.0, agy 1.5.29 and Windows PowerShell
+5.1. Check `codex exec --help` or `agy --help` on a new host before relying on
+a flag.
 
 ## Providers
 
 | Provider | `-Provider` | CLI | Answer file | Session id |
 |---|---|---|---|---|
 | Codex | `codex` | `codex exec` | `-o <LogDir>/<name>.out.md` | log line `session id: ...` |
+| Antigravity (Gemini and the other models `agy models` lists) | `agy` | `agy -p --output-format stream-json` | the runner writes the final `result` event's `response` | `"conversation_id"` in the log |
 
-To add a provider (for example Copilot CLI or Gemini CLI), add one branch to
+Where each CLI lives is machine-local: `%USERPROFILE%\.cli-worker\providers.json`
+maps a provider to its executable, and a provider it does not name is looked
+up on PATH; a named path that does not exist stops the start. Create it once
+per machine, never in a repository:
+
+```json
+{ "codex": "C:\\path\\to\\codex.exe", "agy": "C:\\path\\to\\agy.exe" }
+```
+
+To add a provider (for example Copilot CLI), add one branch to
 the provider switch in `scripts/Start-Worker.ps1` (its arguments, how its final
 answer reaches `<name>.out.md`, its session id pattern), one row here, and its
 flags below; test start, status, wait and stop with a real short run. Until
@@ -25,14 +36,31 @@ then the provider is not supported: never call its CLI directly instead.
 | Not a Git repository | `--skip-git-repo-check` (`-SkipGitRepoCheck`); without it Codex refuses the folder |
 | Continue a conversation | `Start-Worker.ps1 -Name <new run> -ResumeFrom <run> -PromptFile <reply>` (Resume) |
 
+## Agy Flags
+
+| Need | Flags (`Start-Worker.ps1` builds them) |
+|---|---|
+| Read-only (the only access) | `agy -p "<prompt>" --output-format stream-json --settings <LogDir>/<name>.agy-settings.json --model <model id> [--effort <effort>]` |
+| Extra readable folder | `--add-dir <dir>` (`-AddDir`) |
+| Continue a conversation | `--conversation <id>` (`-ResumeFrom`, Resume) |
+
+`-Model` takes an id from `agy models` (`gemini-4-neon-high`, not the display
+name); the id carries its effort, so `-Effort` is optional. The settings file
+allows `read_file`, `git status|diff|log|show|rev-parse|ls-files` and the
+read cmdlets (`Get-Content`, `Get-ChildItem`, `Select-String`, `Test-Path`,
+`Get-Item`, `Resolve-Path`) and denies `write_file` and `edit_file`; headless
+agy denies every other action and goes on without it. `-Sandbox
+workspace-write` is refused. A result other than `SUCCESS`, or an empty
+response, leaves `-o` empty, so the run is `failed`.
+
 The prompt is always `Read and follow the brief at <path>`; the brief file
 holds the task.
 
 ## Resume
 
 `Start-Worker.ps1 -Name <new run> -ResumeFrom <run> -PromptFile <reply>`
-continues `<run>`'s conversation (`codex exec resume <session id>`, never
-`--last`) as a new run: its own record (`resumed_from`, `conversation`), log
+continues `<run>`'s conversation (`codex exec resume <session id>` or `agy
+--conversation <id>`, never `--last`) as a new run: its own record (`resumed_from`, `conversation`), log
 and `-o` answer, so earlier answers stay; Wait, Status and Stop work as for
 any run. The earlier run must be final with confirmed cleanup and have a
 session id; no other run of the conversation may be live or stopped without
@@ -41,7 +69,8 @@ both pass); an unreadable record blocks unless it names another
 conversation. The resumed run takes model, effort, sandbox, working folder and
 `-SkipGitRepoCheck` from the earlier record (Codex resume would otherwise
 fall back to the user's config); a different value passed is refused, and a
-model or effort the earlier run left to the config must be passed. A working
+model or effort the earlier run left to the config must be passed (agy needs
+only the model). A working
 folder that cannot be entered fails the run before the CLI starts. Resume takes no extra folders
 (`-AddDir` is refused): folders the first run added stay readable under
 read-only, not writable.
@@ -63,16 +92,18 @@ waits forever, with no window and no output.
 caller that keeps logs elsewhere passes its own. Not under `%LOCALAPPDATA%`:
 see Known Limits. Run names are
 unique on the machine (one registry), so name them by task and round
-(`schema-consult-1`).
+(`schema-consult-1`), with a caller prefix when several checkouts run the
+same task names (`repo-a-schema-consult-1`); a start refuses a name whose
+record names another folder.
 
 | Script | Does |
 |---|---|
-| `Start-Worker.ps1` | Deletes the old `-o` file and log (fails if one cannot be deleted), writes the run record `%LOCALAPPDATA%\cli-worker\runs\<name>.json` as `starting` with a new `start_id` and `start_deadline_utc` (now + `-StartCheckSeconds`, 45, at least 30 s), starts `Invoke-WorkerRun.ps1 -StartId <start_id>` in a window titled `cli-worker: <name>` (or hidden with `-Visibility log`), waits `-StartCheckSeconds` and prints the state (`-StartCheckSeconds 0`: at once, usually `starting`). Never writes the record after the launch. Refuses a name whose previous runner is still alive (whatever the record says), that is `starting` or `stopping`, whose runner died without a final state (stop it first), that was `stopped` with `cleanup: unconfirmed`, or whose record is unreadable |
+| `Start-Worker.ps1` | Deletes the old `-o` file and log (fails if one cannot be deleted), writes the run record `%LOCALAPPDATA%\cli-worker\runs\<name>.json` as `starting` with a new `start_id` and `start_deadline_utc` (now + `-StartCheckSeconds`, 45, at least 30 s), starts `Invoke-WorkerRun.ps1 -StartId <start_id>` in a window titled `cli-worker: <name>` (or hidden with `-Visibility log`), waits `-StartCheckSeconds` and prints the state (`-StartCheckSeconds 0`: at once, usually `starting`). Never writes the record after the launch. Refuses a name whose previous runner is still alive (whatever the record says), that is `starting` or `stopping`, whose runner died without a final state (stop it first), that was `stopped` with `cleanup: unconfirmed`, whose record is unreadable, or whose record names another `workdir` (names are machine-wide: prefix them per checkout) |
 | `Invoke-WorkerRun.ps1` | Registers first: re-reads the record and, only if it is still `starting`, has its `-StartId` and is not past the deadline, records its own `pid`, `pid_started_utc` and `running`; otherwise, or if that write fails, exits 1 without launching the CLI. Then runs the CLI `... < NUL` through a `.cmd` file, shows output in the window and appends it to `<name>.log` (UTF-8); at exit writes `exit_code`, `session_id` and the state: `done` (exit 0, non-empty `-o` file matching `-RequirePattern`), `invalid` (exit 0 but no match), `failed` otherwise; only while the record still carries its `start_id`. The result is also kept as `result`; a run marked `stopping` or `stopped` keeps that state |
 | `Get-WorkerStatus.ps1` | Lists every run, or `-Name <name>`: `unreadable` (the record exists but is damaged or lacks the identity its state needs, such as a `running` record without `pid`; never reported as absent), `busy` (its lock stayed held for 10 s; the run's state is unknown, not damaged), `starting` (until `start_deadline_utc`), `running`, `stalled` (no log after 2 min, or the log's last line is Codex's stdin prompt with nothing after it for 60 s; Codex always prints that prompt once at start), `overdue` (past `timeout_minutes`), `stopping` (`Reason: stop interrupted` when its `Stop-Worker.ps1` is gone, `stop overdue` when it is still alive after 2 min), `done`, `invalid`, `stopped`, `failed` (`Reason`: `launch failed` when no runner PID by the deadline, `runner gone` when the runner died without a final state; empty when the runner recorded it). A quiet log is reported as `LogIdleS`, not as a stall. The runner counts as alive only when its PID still has the recorded start time. Logs are read with shared access |
 | `Wait-Worker.ps1` | `-Name <name>`: polls the status every 20 s and returns once the run is final or `stalled`, `overdue`, `unreadable`, or a stop was interrupted; it keeps waiting on a `starting` run until its deadline, on a stop in progress, and on `busy` for up to 5 min in a row (then returns `busy`); exit 2 only when no record exists. Run it as a background command so the host wakes the session; it never stops a worker |
 | `Stop-Worker.ps1` | `-Name <name>`: marks the run `stopping` with its own PID, takes one process snapshot and, only if the runner is in it with its recorded start time, stops its process tree (children started after their parent, deepest first, then the runner; identity is the PID plus the start time to the microsecond, CIM's precision; each process opened, its start time checked and killed through the same handle; a process whose start time cannot be read is left and makes cleanup `unconfirmed`), waits up to 15 s for them to go, and marks the same `start_id` `stopped` with `cleanup: confirmed` or `unconfirmed` (also after any error during cleanup). A runner that never registered is marked `stopped`, `confirmed`; a dead runner that had registered (a crash, or an interrupted stop) `stopped`, `unconfirmed`. A run that already ended keeps its state; a stop in progress is left to finish. `-ClearHash <SHA256>`: after a manual cleanup check, deletes the record only if its `Get-FileHash` is still the one in the receipt and, when readable, its runner is not alive (Known Limits) |
-| `Clear-WorkerLogs.ps1` | `-Name <wildcard>` (not all runs) `-LogDir <dir>`: only runs whose recorded absolute log path is in that folder (the registry is shared by every project; a record with a relative log path is kept and listed); for each that is final with no live runner, under its lock, deletes its log and `.cmd`; keeps the `-o` answer and the record (resume still works). `done` qualifies; `failed`, `invalid` and `stopped` (cleanup confirmed) only with `-IncludeFailed`, since their log is the evidence. Prints `cleared`, `kept` with the reason (a record that stays locked: `busy`), or `absent` per run; `-WhatIf` previews |
+| `Clear-WorkerLogs.ps1` | `-Name <wildcard>` (not all runs) `-LogDir <dir>`: only runs whose recorded absolute log path is in that folder (the registry is shared by every project; a record with a relative log path is kept and listed); for each that is final with no live runner, under its lock, deletes its log, `.cmd` and agy settings file; keeps the `-o` answer and the record (resume still works). `done` qualifies; `failed`, `invalid` and `stopped` (cleanup confirmed) only with `-IncludeFailed`, since their log is the evidence. Prints `cleared`, `kept` with the reason (a record that stays locked: `busy`), or `absent` per run; `-WhatIf` previews |
 
 Every read of a run record, and every read-change-write (start, the
 runner's registration and exit, each phase of a stop), holds the record's
@@ -128,8 +159,8 @@ its PID is the terminal's, not the worker's.
   runner's process tree at the stop. A runner that died without a result, or
   a child that left the tree, is not covered (no Windows job object). With
   `cleanup: unconfirmed`, `stop overdue`, `unreadable`, or a run `failed`
-  with `runner gone`, do the cleanup check: look for a CLI process (for
-  Codex, `codex.exe`) left with the worker's workdir and stop any you find.
+  with `runner gone`, do the cleanup check: look for a CLI process
+  (`codex.exe`, `agy.exe`) left with the worker's workdir and stop any you find.
   Then write a cleanup receipt where the caller keeps durable notes (run
   name, the record's text or, if unreadable, that fact, its `Get-FileHash`,
   and what the check found), and only after that run
@@ -143,6 +174,8 @@ its PID is the terminal's, not the worker's.
   while no run is `starting`, `running` or `stopping` or has unconfirmed
   cleanup, and no session that loaded the previous instructions is still
   mid-task (let it finish, or have it reload them, before the deploy).
+- Agy read-only rests on the run's settings file; permission grants the user
+  saved for that folder in Antigravity ("always allow") may still apply.
 - The runner's `.cmd` file and command line use the Windows default code
   page, so a path with non-ASCII characters may fail before the worker starts.
 - A packaged (MSIX) host such as the Claude desktop app redirects new
