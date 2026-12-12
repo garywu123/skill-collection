@@ -13,3 +13,6 @@ scripts/external-skills/cache/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Built plugin output.
+plugins/stage-team/dist/

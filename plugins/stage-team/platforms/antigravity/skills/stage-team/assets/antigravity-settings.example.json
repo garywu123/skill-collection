@@ -1,0 +1,16 @@
+{
+  "toolPermission": "request-review",
+  "permissions": {
+    "allow": [
+      "command(regex:(?s)# stage-team stage runner.*)",
+      "command(regex:powershell( .*)?)",
+      "command(regex:git (status|diff|log|show|add|commit|rev-parse|restore --staged)( .*)?)",
+      "command(regex:(Get-Content|Get-ChildItem|Select-String|Test-Path|Get-Item|Resolve-Path)( .*)?)",
+      "command(regex:dotnet (build|test)( .*)?)"
+    ],
+    "deny": [
+      "command(regex:git push( .*)?)",
+      "command(regex:git (reset --hard|clean|checkout --)( .*)?)"
+    ]
+  }
+}

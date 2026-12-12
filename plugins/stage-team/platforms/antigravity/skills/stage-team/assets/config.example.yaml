@@ -1,0 +1,50 @@
+# stage-team defaults for Google Antigravity (host.md). Init fills run_prefix and
+# changes only what the user asks; every other value is a working default.
+schema_version: 2
+run_prefix: <checkout folder name>   # starts every worker run name (references/workers.md, Names)
+visibility: log               # Antigravity hides worker windows (host.md, Workers)
+log_dir: .stage-team/logs     # passed to cli-worker as -LogDir
+status_path: STATUS.md        # the project status index the Lead maintains
+persona_path: docs/persona.md # optional; from the user's description of their users
+delegation: workflow          # workflow (one runner call per stage) | subagent
+
+limits:
+  max_reviews: 3              # completed reviews per lens and stage; discussion replies and execution retries do not count
+  max_slice_reviews: 2        # slice review rounds per slice, apart from max_reviews
+  worker_timeout_minutes: 30
+  max_units_per_run: 6        # units per stage run before it returns incomplete
+
+roles:                        # what each role does; its model comes from models.<host>
+  architect:  { brief: "solution architect for this product" }
+  programmer: { brief: "implements and tests to the plan" }
+
+models:                       # per host; the Lead uses the block of the host it runs on (host.md, Models)
+  antigravity:                # tiers: inherit (the Lead's model) | flash_lite | flash | pro; no effort
+    architect:  { model: inherit }
+    programmer: { model: pro }
+    judge:      { model: inherit }   # adjudicator, read-only
+    polish:     { model: flash }
+
+executors:                    # CLI workers through cli-worker; named by kind of work, never by model
+  design:  { provider: codex, model: gpt-6-astra, effort: medium }   # brief, spec, architecture, maps, plans
+  general: { provider: codex, model: gpt-6.1-sol, effort: high }     # code and delivery diffs; can write
+  gemini:  { provider: agy, model: gemini-4-neon-high }              # read-only; reviews work a codex executor wrote
+
+lenses:                       # reviewer per lens; its model's vendor must differ from the writer's (Gate 6)
+  business:    { executor: design }    # one session plays every role in persona_path
+  engineering: { executor: design }    # technical + tests/corner cases + clarity
+  complexity:  { executor: design }    # general review: code, design, complexity, over-engineering, document readability
+
+stages:                       # skill = logical lifecycle Skill name; executor: self (the writer unit) | <executor>
+  product-brief:       { skill: product-brief,       role: architect,  executor: self, review_lenses: [business] }
+  functional-spec:     { skill: functional-spec,     role: architect,  executor: self, review_lenses: [business] }
+  architecture-design: { skill: architecture-design, role: architect,  executor: self, review_lenses: [business, engineering] }
+  feature-map:         { skill: feature-map,         role: architect,  executor: self, review_lenses: [business] }
+  feature-plan:        { skill: feature-plan,        role: architect,  executor: self, review_lenses: [business, engineering] }
+  feature-delivery:    { skill: feature-delivery,    role: programmer, executor: self, review_lenses: [engineering],
+                         lens_executors: { engineering: general } }   # code diffs; with executor: general use gemini
+  feature-review:      { skill: feature-delivery,    role: architect,  executor: self, review_lenses: [complexity],
+                         correctness_lens: engineering,   # one round when the review's own edits touch code, tests or config
+                         doc_polish: { skill: humanizer } }   # runs last with models.<host>.polish; closes the item
+
+sequence: [feature-plan, feature-delivery, feature-review]   # stages the Lead runs per item without asking

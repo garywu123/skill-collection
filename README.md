@@ -23,7 +23,9 @@ they link back to the collection `README.md` rather than duplicating it.
 For a one-off consult or review by another model, see
 [`cli-worker`](skills/coding/cli-worker/SKILL.md); for formal multi-stage
 development with independent reviews, see
-[`stage-team`](skills/coding/stage-team/SKILL.md).
+[`stage-team`](skills/coding/stage-team/SKILL.md). To let another host's agent
+(Google Antigravity today) lead that workflow, build and install the
+[stage-team plugin](plugins/stage-team/README.md).
 
 Reusable development tools are listed under [`tools/`](tools/README.md), including the [SQLFluff formatting package](tools/sqlfluff/README.md).
 
@@ -35,8 +37,12 @@ skill-collection/
 ├── AGENTS.md                  # canonical contributor rules (read this first)
 ├── docs/
 │   └── work-skill-kit.md      # onboarding guide + real example (work collection)
+├── plugins/
+│   └── stage-team/            # stage-team as a host plugin: shared playbook + per-host overlay
 ├── scripts/
 │   ├── Install-Skills.ps1     # copy this repo's Skills into one target project
+│   ├── build-plugin/
+│   │   └── Build-Plugin.ps1   # assemble plugins/stage-team/dist/<host>/
 │   └── deploy-skill/
 │       ├── Deploy-Skills.ps1  # sync configured Skills machine-wide
 │       └── deploy-skills.json # explicit local + external Skill mappings
