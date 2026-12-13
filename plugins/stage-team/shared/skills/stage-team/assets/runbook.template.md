@@ -44,17 +44,15 @@ follow the stage-team Skill. Project specifics:
    gate the item owns ([Testing Strategy](<testing strategy path>)).
 4. **Integration review** (delivery session; the last slice review carries
    it when every Step and the item checks are done). The integration reviewer
-   (`rigor`) reviews the whole item diff from the base SHA, focused on how the
-   slice-reviewed Steps fit together, the commits no slice review read and
-   the fixes awaiting verification, until no blocking finding is open;
-   the session then reports `done-reviewed` without closing the item.
-5. **General review** (review session). In order: the `simplicity` reviewer
-   on the whole item diff against the Plan's non-goals and recorded bounds
-   (code, design, complexity, over-engineering, document readability); the `simplify` findings the session accepts, with the
-   affected checks rerun; when those edits touch code, tests or config, a
-   correctness round on them; last, only when a review flagged readability, a wording-only polish of the documents
-   the item changed, by a fresh delegate with the polish model, with the document checks rerun.
-   A finding that needs a behavior change goes back to a delivery session.
+   (`rigor`) reviews the item diff as stage-team Integration review says,
+   until no blocking finding is open; the session then reports
+   `done-reviewed`, or closes the item when delivery is its last stage.
+5. **General review** (review session, or folded into step 4 as the profile
+   says). As stage-team General Review orders it: the `simplicity` review
+   against the Plan's non-goals and recorded bounds, the accepted `simplify`
+   edits with the affected checks rerun, a correctness round when they touch
+   code, tests or config, and polish only when a review flagged readability.
+   A finding that needs a behavior change goes back to delivery.
 6. **Close** (last stage). Record the review results (stage-team Review
    Count), set the row `verified` with the commit, retire the Plan, commit,
    and report.
@@ -69,8 +67,8 @@ Which edits a review still covers follows stage-team Gate 2.
 
 The [Testing Strategy](<testing strategy path>) owns the test rules. An item is
 done when every test its Plan lists exists and passes, the item checks pass,
-and the correctness and general reviews of the final revision have no open
-blocking finding. No session edits a test or this file to make a check pass.
+and every review its row kind or weight class requires (stage-team Profiles)
+has no open blocking finding on the final revision. No session edits a test or this file to make a check pass.
 
 ## 3. Stop And Ask
 

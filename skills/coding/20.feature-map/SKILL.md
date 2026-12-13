@@ -86,11 +86,12 @@ Use a Change Map when one decided redesign, migration or cross-cutting
 refactor of delivered Features, or one bounded release batch of decided
 maintenance changes, needs several ordered rows; one change set is a
 `feature-plan` Change Plan instead. Write `docs/change-map-<topic>.md` from
-the template and link the decision source in its header. Its rows are changes:
-a separately verifiable internal artifact, such as a schema or an upgrade
-script, may be a row. IDs use a short topic prefix spaced by ten, such as
-`DB10`. Each code row is planned as a Change Plan; the rest of this Skill
-applies unchanged.
+the template and link the decision source in its header. A separately verifiable
+internal artifact, such as a schema or an upgrade script, may be a row. IDs use a short topic prefix spaced by ten, such as
+`DB10`. Its decision source stands in for the Product Brief, and other
+lifecycle documents are read only where they exist. Each code row above
+`mechanical` is planned as a Change Plan; the rest of this Skill applies
+unchanged.
 
 ### Weight
 
@@ -100,7 +101,7 @@ Testing Strategy's class table, else from
 [the default classes](references/weight-classes.md): `mechanical`, `light`,
 `standard` or `heavy`, by failure consequence and independence of proof, not
 size, and with no small-map exemption. A non-code row also names its kind,
-`design` or `cleanup`. The class sets the default Plan, review and suite
+`design` or `cleanup` (documents only; executable cleanup is a code row). The class sets the default Plan, review and suite
 obligations; record only an exception, with its reason. Slices, commands and
 reviewers stay in the Plan.
 
@@ -130,10 +131,10 @@ rows `planned`; use no milestones or `later` status.
 A requirement is delivered when at least one row cites it and every citing
 row is `verified`. A shared acceptance check belongs to one checkpoint row,
 which cites the same requirement. Stage-wide regression, live acceptance,
-deployment and user acceptance belong to stage checkpoints and do not block a
-row's verification. The map header records `Development exit: open` or
-`passed @ <sha>` and, when the stage needs them, live acceptance, deployment
-and user acceptance separately; overall acceptance stays open until all pass.
+deployment and user acceptance belong to stage checkpoints, not to a row's
+verification. The map header records `Development exit: open` or
+`passed @ <sha>` and, when needed, each of the other three; overall
+acceptance stays open until all pass.
 A checkpoint failure caused by an earlier row reopens that row.
 
 Development exit runs a map-exit review: every outcome has current evidence,
@@ -145,13 +146,12 @@ row's own review but never replaces an earlier heavy row's reviews.
 
 Link the project's Architecture Design; never write technical direction,
 architecture, or shared technical constraints in a map. Without a design, a
-map may still record outcomes and dependencies. Report a dependency or
-sequence decision that needs an unrecorded shared technical choice for
-`architecture-design` instead of inventing it. An existing map that still
-holds `Technical Direction`, `Architecture`, or `Shared Constraints` sections,
-or links a General Design, keeps that content unchanged until
-`architecture-design` migrates it; do not expand it, and report the pending
-migration.
+map still records outcomes and dependencies. Report a dependency or sequence
+decision that needs an unrecorded shared technical choice for
+`architecture-design` instead of inventing it. Legacy `Technical Direction`,
+`Architecture` or `Shared Constraints` sections, or a General Design link,
+stay unchanged and unexpanded until `architecture-design` migrates them;
+report the pending migration.
 
 ## Workflow
 

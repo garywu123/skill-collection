@@ -15,7 +15,8 @@ and the user plan from.
 ## Bounds checks
 
 - Each row is one independently useful user outcome inside the Brief's MVP
-  boundary. Report a row with several outcomes and a row that invents scope.
+  boundary, or in a Change Map one change inside its decision source. Report
+  a row with several outcomes and a row that invents scope.
 - `## Stage Exclusions` lists what the stage deliberately leaves out and any
   manual fallback, each with its source. A finding about a listed exclusion is
   answered by it. A stage that clearly omits something with no recorded

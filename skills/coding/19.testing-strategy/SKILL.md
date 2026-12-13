@@ -41,15 +41,13 @@ Include only what applies:
   mocks;
 - test discovery, skip and disable rules, and environment or isolation needs;
 - resource measurement methods;
-- test cadence: focused tests per segment and after each fix, and the class
-  of each suite or command: `fast` (run once per production-code item on its
-  final tree), `Feature gate` (one expensive acceptance property, selected by
-  a filter that must match at least one test), or `stage` (promises only the
-  assembled system can show), with the inputs that invalidate passing
-  evidence and which changed paths or contracts pull in another layer;
+- test cadence: focused tests per segment and after each fix, and each
+  suite's class (Oracles And Measurement), with the inputs that invalidate
+  passing evidence and which changed paths or contracts pull in another
+  layer;
 - weight classes: the project's class table, starting from the `feature-map`
-  Skill's `references/weight-classes.md` defaults, with a calibration line
-  naming real rows per class;
+  Skill's `references/weight-classes.md` defaults (a reference to them is
+  enough when unchanged), with a calibration line naming real rows per class;
 - a verification and review policy, starting from the template's defaults;
 - regression triggers; and
 - conditions under which independent testing or review of a change is
@@ -76,7 +74,10 @@ a budget, record it as an open decision; an observed value is a measurement,
 not a pass or fail criterion.
 
 Classify a suite by the promise it verifies and its cost, not by test
-level. A gate runs in the row that owns its property,
+level: `fast` runs once per production-code item on its final tree; a
+`Feature gate` checks one expensive acceptance property through a filter that
+must match at least one test; a `stage` suite checks promises only the
+assembled system can show. A gate runs in the row that owns its property,
 including a capacity budget at its worst supported workload, or earlier when a
 dependent row needs the answer now; otherwise at the next map checkpoint.
 Stage suites cover cross-Feature journeys, real-data checks and capacity of

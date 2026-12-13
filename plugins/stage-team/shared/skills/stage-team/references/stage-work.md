@@ -55,19 +55,16 @@ review). A kind maps each role to an ordered list of configured workers.
   Review Discussion (SKILL.md): one ledger, the exchanges below, verification
   of accepted fixes by impact. A new full round follows only a rewrite of the
   artifact.
-- **Sessions.** A review subject is one artifact under review in one stage:
-  the document or plan, one slice, the integration diff, the general review,
-  the correctness diff. Every later run of a reviewer on the same subject
-  (exchanges, verification, later rounds) resumes that reviewer's previous run
-  (`-ResumeFrom`) with a prompt from
-  [review-exchange.template.md](../assets/review-exchange.template.md), so it
-  keeps its reading and its positions. A new subject (the next slice, the
-  next item, the general review after delivery) starts a fresh session. Start
-  a fresh session on the same subject also after a rewrite of the artifact,
-  when the resolved worker changes, or when the reviewer's last run reported
-  a context (without one, a total) above `limits.reviewer_context_k` K
-  tokens (cli-worker `usage`); its prompt is the full review
-  template with the ledger so far as `Earlier rounds`.
+- **Sessions.** A review subject is one artifact in one stage: the document
+  or plan, one slice, the integration diff, the general review, the
+  correctness diff. Later runs of a reviewer on the same subject (exchanges,
+  verification, later rounds) resume its previous run (`-ResumeFrom`) with a
+  prompt from
+  [review-exchange.template.md](../assets/review-exchange.template.md). A new
+  subject starts a fresh session; so does the same subject after a rewrite of
+  the artifact, a change of resolved worker, or a last run whose context
+  (else total, cli-worker `usage`) exceeded `limits.reviewer_context_k` K
+  tokens, with the full review template and the ledger as `Earlier rounds`.
 - **Exchange.** While a finding is countered, disagreed or held, or its
   accepted remedy is disputed or adds a mechanism, resume each reviewer that
   raised or disputes it with the ledger rows changed since its last reply;
@@ -165,13 +162,15 @@ Values of config `profiles` and `row_kinds` (SKILL.md, Stop):
   independent review only of a deletion whose ownership is uncertain.
 - `general`: `folded` or `separate`.
 
-A non-code row's reviews use the `planning` kind with its owning Skill's
-criteria, else the sources it documents: a `light` cleanup gets one, a
-`mechanical` one none.
+A non-code row has no plan: its review uses the `planning` kind of config
+`reviews`, whatever its stage names, with its owning Skill's criteria, else
+the sources it documents, and its review line goes in the stage result; a
+`light` cleanup gets one review, a `mechanical` one none.
 
 **Closeout** belongs to the last stage: apply the accepted fixes, complete
 any required independent verification, record the results, mark the row
-`verified`, and retire the plan when one exists. A `design` row closes in the
+`verified`, and retire the plan when one exists; a validation Plan keeps its
+plan and conclusion as `feature-delivery` says. A `design` row closes in the
 stage of its document's owning Skill after its review and document checks;
 the design documents stay.
 

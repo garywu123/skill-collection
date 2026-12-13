@@ -23,15 +23,16 @@ Strategy section. Read the
 Roadmap only when dependency order is material. Resolve the owning Map from the
 Plan link rather than assuming `docs/feature-map.md`. For a standalone
 validation Plan, follow Standalone Validation instead. For a Change Plan, read
-its decision source and every affected Map row and Feature Plan it names;
+its decision source and every affected Map row and Feature Plan it names, and
+lifecycle documents only where they exist;
 statuses below then mean the Change Plan's own status, and its Change Map
 row's when one lists it; affected Feature rows keep theirs.
 
 For behavior-preserving simplification, these sources define intended behavior;
 existing code is evidence, not authority.
 
-A `mechanical` or `cleanup` Map row needs no Plan: the row is the
-instruction, so make its one change, run its equivalence or document check,
+A `mechanical` or `cleanup` change needs no Plan: its Map row, or without
+a map the user's request for that one change, is the instruction, so make its one change, run its equivalence or document check,
 record the result on the row, and close out. Otherwise stop and report the
 missing item when the feature has no plan, its sources conflict, or an
 unresolved decision changes observable behavior. A replacement

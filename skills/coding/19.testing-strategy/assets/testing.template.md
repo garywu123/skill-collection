@@ -54,7 +54,7 @@
 
 ## Weight Classes
 
-<The class table: start from the `feature-map` Skill's `references/weight-classes.md` defaults and change only what project rules decide.>
+<The class table, or a reference to the defaults when unchanged: start from the `feature-map` Skill's `references/weight-classes.md` defaults and change only what project rules decide.>
 
 **Calibration:** <real rows per class, for example "a bounded change to one aggregate rule with known readers is `light`; destructive retention is `heavy`".>
 

@@ -91,7 +91,7 @@ superseded instructions in the active view with a short decision and source
 locator; preserve unique evidence in existing history or retained references,
 including unresolved failures.
 
-Link the Product Brief, the owning Feature Map at its actual path (a child
+Link, where they exist, the Product Brief, the owning Feature Map at its actual path (a child
 map is under `docs/feature-maps/`), and the applicable Architecture Design
 (or a legacy General Design or unmigrated Map technical direction until
 `architecture-design` migrates it) and Testing Strategy sections instead of
@@ -123,19 +123,18 @@ remain valid. Reset affected results to `not run`; if this invalidates
 begins. Pure wording or link corrections do not change
 status.
 
-For an authorized change, the changed requirement or design is updated first
-by its owner, then every affected intermediate contract such as the
-Architecture Design or Testing Strategy by its owner, then affected
-Storyboards and Map rows, then this Plan. When a linked source still
-contradicts the change, report it for its owner instead of planning against
-either version. A replacement that the Plan's Sources record as already decided
-by the user or the owning document's owner, such as a decided review item, is
-not a source conflict: plan against it before the owner text changes;
-`feature-delivery` writes it into the owner. Add
-one `## Decisions` line with the reason and impact, link an external
-change-request record when the organization requires one, and reset only the
-results and segments the change invalidates. Never rewrite an authoritative
-input or an expected result to make a failing test pass.
+Apply an authorized change top-down, each by its owner: the requirement or
+design, then intermediate contracts such as the Architecture Design or
+Testing Strategy, then Storyboards and Map rows, then this Plan. Report a
+linked source that still contradicts the change to its owner instead of
+planning against either version. A replacement the Plan's Sources record as
+already decided by the user or the owner, such as a decided review item, is
+not a conflict: plan against it before the owner text changes;
+`feature-delivery` writes it into the owner. Add one `## Decisions` line with
+the reason and impact, and an external change-request link when the
+organization requires one; reset only the results and segments the change
+invalidates. Never rewrite an authoritative input or an expected result to
+make a failing test pass.
 
 ## Risks And Questions
 
@@ -167,14 +166,12 @@ business rule or resource budget needs a decision by its owning source: record
 it as a blocker or open question instead of inventing a threshold. Report a
 reusable testing rule for `testing-strategy`.
 
-Record in `**Non-goals and precision:**` what this Feature deliberately does not
-handle and the precision, range and scale it is built for, each with its
-source. This line settles later disputes: a reviewer finding about a listed
-non-goal is answered by citing it, not by new work; changing it needs the
-user. When the project has a persona file (rules in the `product-brief`
-Skill's `references/persona.md`), run its persona pass
-over the scenarios and non-goals before finishing, and ask the user the
-material questions.
+Record in `**Non-goals and precision:**` what this Feature deliberately does
+not handle and the precision, range and scale it is built for, each with its
+source. A reviewer finding about a listed non-goal is answered by citing it,
+not by new work; changing one needs the user. When the project has a persona
+file (the `product-brief` Skill's `references/persona.md`), run its pass over
+the scenarios and non-goals before finishing, and ask the material questions.
 
 Enforce each admission rule in its canonical owner where input enters and route
 every relevant entry through it; downstream code trusts admitted values.
@@ -262,7 +259,9 @@ runnable command or test filter, never "run the tests", so the executor does
 not fall back to the whole suite; a single-segment Plan names them apart from
 the final regression run. Reconcile Plan commands, Testing Strategy triggers and
 any orchestrator-configured checks, and name who runs each; an undefined
-`fast` suite does not imply the full suite. Multiple worker calls or sessions do not create new Feature
+`fast` suite does not imply the full suite. Without a test runner, name the
+smallest runnable check with the platform's existing tools, adding no
+framework unless authorized. Multiple worker calls or sessions do not create new Feature
 IDs, reset the original baseline, or replenish the run's review budget.
 
 ## Change Plans
