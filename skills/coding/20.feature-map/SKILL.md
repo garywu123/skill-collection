@@ -49,10 +49,9 @@ items. Report checks run and tool, permission or task limits in your reply,
 not in the map. When a map genuinely needs more, state why in
 `<!-- budget: <words>; reason: <why> -->` at its top; the reviewer judges it.
 
-When the project has a Functional Specification, at whatever canonical path
-and format it uses, the `Requirements` column lists the `FS-*` IDs each row
-delivers. Assign every active requirement to a Map row or a future Roadmap
-row, and do not copy requirement wording.
+When a Functional Specification exists, list each row's `FS-*` IDs in
+`Requirements` without copying wording, and assign every active ID to a Map
+row or a future Roadmap row.
 
 ### Scale layout
 
@@ -84,7 +83,8 @@ separately verifiable enabling capability used by several later stages.
 ### Change Map
 
 Use a Change Map when one decided redesign, migration or cross-cutting
-refactor of delivered Features needs several ordered rows; one change set is a
+refactor of delivered Features, or one bounded release batch of decided
+maintenance changes, needs several ordered rows; one change set is a
 `feature-plan` Change Plan instead. Write `docs/change-map-<topic>.md` from
 the template and link the decision source in its header. Its rows are changes:
 a separately verifiable internal artifact, such as a schema or an upgrade
@@ -118,7 +118,7 @@ Omit it when no evidence is needed before development exit.
   recorded evidence no longer holds, reset Plan results to `not run` and move
   a `verified` row, with any existing Plan, to `planned`; keep other statuses
   synchronized while truthful; report retired or affected Plans for
-  `feature-plan`, and never rewrite a Plan here.
+  `feature-plan`; never rewrite a Plan's outcome, steps or tests here.
 
 ### Status
 
@@ -192,15 +192,13 @@ changes the intended MVP.
 
 Before finishing, re-read the brief, every active `FS-*` requirement, the
 Roadmap, all maps, and any Storyboard or Feature Plan whose row or linked
-design changed. Report every active requirement assigned to no Map or future
-Roadmap row and every retired or missing ID still cited; an ID assigned only
-to the Roadmap is not delivered. Fix stale IDs, names,
+design changed. Report unassigned active requirements and cited retired or
+missing IDs; an ID assigned only to the Roadmap is not delivered. Fix stale IDs, names,
 paths, and design links in maps. For each row about to be planned, check that
-the design sections it cites are complete enough to build from: every table
-or message it creates has physical types and nullability, every value the row
-copies or maps has a rule for NULL and unexpected values, and every worked
-example names its inputs. Report each gap as an open design question with an
-example instead of leaving it to the Plan. Copy a matching Plan's explicit status to its row
+its cited design sections are buildable: created tables or messages state
+physical types and nullability, copied or mapped values have rules for NULL
+and unexpected values, and worked examples name their inputs; report each gap
+as an open design question with an example. Copy a matching Plan's explicit status to its row
 only when the Plan's recorded results and blockers still support the current
 sources; otherwise report the conflict. Never infer delivery progress from
 code or repository state. Report an invalidated Storyboard for revision.

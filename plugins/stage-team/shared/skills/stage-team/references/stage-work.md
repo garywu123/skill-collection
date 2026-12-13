@@ -68,18 +68,15 @@ review). A kind maps each role to an ordered list of configured workers.
   a context (without one, a total) above `limits.reviewer_context_k` K
   tokens (cli-worker `usage`); its prompt is the full review
   template with the ledger so far as `Earlier rounds`.
-- **Exchange.** After the writer answers the merged ledger, exchanges run
-  while a finding is disputed (countered, disagreed or held, or an accepted
-  remedy another reviewer disputes or that adds a mechanism). Each resumes
-  every reviewer that raised or disputes such a finding with the ledger rows
-  changed since its last reply; the writer answers each new counter or hold.
-  Limits and stop rules are Review Discussion's (SKILL.md), with the kind's
-  `max_exchanges`, else `limits.max_exchanges`; an argument already answered
-  is not new evidence.
-- **Missing bounds.** A `question` about a missing business bound is not
-  exchanged: the writer records it as a Question (SKILL.md, Questions)
-  and marks it `user`, dependent work waits (Gate 4), and a reviewer's
-  withdrawal without a source or the user's answer leaves it open.
+- **Exchange.** While a finding is countered, disagreed or held, or its
+  accepted remedy is disputed or adds a mechanism, resume each reviewer that
+  raised or disputes it with the ledger rows changed since its last reply;
+  the writer answers each new counter or hold. Limits are Review Discussion's
+  (SKILL.md), with the kind's `max_exchanges`, else `limits.max_exchanges`;
+  an answered argument is not new evidence.
+- **Missing bounds.** A `question` about a missing business bound is never
+  exchanged: record it as a Question marked `user` (SKILL.md, Questions,
+  Gate 4); a withdrawal without a source or the user's answer leaves it open.
 - **Usage.** The stage result's `reviewer_usage` adds up each reviewer
   session: the last run's total for agy and Codex (a resumed run reports the
   whole conversation), the sum of its runs for claude.
@@ -136,10 +133,11 @@ is the last stage), in this order:
    `blocking` finding gets a re-review by that reviewer.
 2. Apply the `simplify` findings you accept, rebut the rest in the plan, and
    rerun the checks the edits affect.
-3. When those edits touched code, tests or config, one round of the stage's
-   `correctness` review kind (role `rigor`, code, correctness form) on the
-   diff since the delivery's reviewed SHA. A finding that needs a behavior
-   change returns `incomplete` with `next: delivery`.
+3. When those edits touched code, tests or config, one round of
+   `feature-review`'s `correctness` kind (role `rigor`, code, correctness
+   form) on the diff since the last reviewed SHA. A finding that needs a
+   behavior change returns `incomplete` with `next: delivery`, or, when
+   delivery closes out, is fixed there and verified by impact.
 4. Last, with `doc_polish` configured and only when a review flagged
    readability: a
    fresh delegate with the polish model (never a CLI worker), briefed from
@@ -167,8 +165,9 @@ Values of config `profiles` and `row_kinds` (SKILL.md, Stop):
   independent review only of a deletion whose ownership is uncertain.
 - `general`: `folded` or `separate`.
 
-A non-code row's reviews use the document criteria of its owning Skill: a
-`light` cleanup gets one document review, a `mechanical` one none.
+A non-code row's reviews use the `planning` kind with its owning Skill's
+criteria, else the sources it documents: a `light` cleanup gets one, a
+`mechanical` one none.
 
 **Closeout** belongs to the last stage: apply the accepted fixes, complete
 any required independent verification, record the results, mark the row
@@ -178,15 +177,15 @@ the design documents stay.
 
 ## Review Count
 
-The review kind's `max_reviews` (else `limits.max_reviews`) counts completed
-rounds per review kind and stage; a panel round counts once, exchanges and
-verification replies do not count, and a retry after an execution failure
-does not count. After each round the plan gets one line per reviewer: role,
+Round limits follow Gate 5 (SKILL.md); exchanges, verification replies and
+retries after an execution failure do not count. After each round the plan gets one line per reviewer: role,
 run name and session, reviewed SHA, completed count, retries used (a retry
 is written there before it starts), open findings, next action; model,
 effort, exchanges and token usage go in the stage result. A new
 writer continues from that line. A fix made after the last allowed review is
-committed, and the writer asks for a waiver or one more review (a Question).
+committed and verified by impact (SKILL.md, Review Discussion); when it needs
+independent verification and the raiser's one reply does not accept it, the
+writer asks for a waiver or one more review (a Question).
 A waiver ends `done-unreviewed` with the open fix and the user's words.
 
 ## Work

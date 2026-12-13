@@ -83,15 +83,14 @@ small Feature needs no additional execution table. Reassess a proposed split
 when evidence invalidates its boundaries; update the same Plan within its scope
 and report a product or design conflict instead of silently expanding the Feature.
 
-An orchestrator runs this Skill in one of two modes; its brief says which.
-As a **subagent** (for example stage-team with `delegation: subagent`), finish
-one planned segment and its focused checks before returning a checkpoint when
-more authorized work remains, as text, not as a report file. The summary
-must state the segment completed, actual acceptance/check evidence, changed
-areas and stable contracts, next unfinished segment, and relevant limitations.
-Use empty questions/outcomes and null blocker. This hands off to the same or a new executor session; it is not
-completion, an independent review pass, or a new revision. Do not checkpoint
-trivial work just to create sessions. As a **stage session** (stage-team with
+Under an orchestrator, follow the mode its brief names. As a **subagent**
+(for example stage-team with `delegation: subagent`), finish one planned
+segment and its focused checks, then, when authorized work remains, return a
+text checkpoint, not a report file: the segment completed, actual check
+evidence, changed areas and stable contracts, the next segment, limitations,
+empty questions and outcomes, and a null blocker. It hands off to the same or
+a new session; it is not completion, a review or a new revision. Never
+checkpoint trivial work. As a **stage session** (stage-team with
 `delegation: session`), the session is the writer its brief names: it works
 through Steps until the Plan's checks or its context budget end the session,
 commits each checkpoint as the brief allows, and ends with the report file
@@ -173,7 +172,7 @@ as its subagent, the stage session its brief names (in stage-team, the last stag
 of the item's sequence) in session mode, otherwise the executor in a later call or a
 narrow finalization step the requester authorizes; never a read-only
 Reviewer, and it permits no further repair. Orchestrator acceptance of
-an unfinished review is not an independent pass. Without a selected gate, the completion path below applies.
+an unfinished review is not an independent pass.
 
 Verify a review fix by its impact, not its label. You self-verify wording,
 comments, bookkeeping and additive tests that pass. A fix that changes

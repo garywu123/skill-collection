@@ -101,9 +101,8 @@ runner's schema. It follows SKILL.md, [stage-work.md](stage-work.md) and
 
 - **No claim, no identity, no go-ahead.** The run is the go-ahead.
 - **One unit.** It returns its kind in `unit`:
-  - `contract`: the plan stage's first unit writes only the contract: scope,
-    acceptance, `semantics` (each undecided business rule: rule, sources,
-    alternatives, example, proposal) and the Step outline.
+  - `contract`: the plan stage's first unit writes only the contract
+    (stage-work.md, Plan).
   - `plan`: later plan units write the Steps and run the plan reviews.
   - `slice`: one slice: its Steps, commit, slice review, settled fixes.
   - `integration`: the integration review, always in its own unit.

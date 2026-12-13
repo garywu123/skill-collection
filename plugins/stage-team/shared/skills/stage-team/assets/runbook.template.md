@@ -17,8 +17,8 @@ follow the stage-team Skill. Project specifics:
   Feature Lead (<when the user authorized running the rows in order | on the
   user's go-ahead>).
 - **Feature Lead** aligns the item's scope with the user, then runs the
-  item's sequence: the config `profiles` entry of the weight class in its map
-  row (a lighter class skips stages and reviews as the stage-team Skill's
+  item's sequence: the config `row_kinds` entry of its map row's kind, else
+  the `profiles` entry of its weight class (a lighter class skips stages and reviews as the stage-team Skill's
   Profiles says), else config `sequence`: a plan session, delivery sessions,
   a general review session.
 - **Writer** of each stage commits on `<branch>` with subjects starting with
@@ -55,17 +55,11 @@ follow the stage-team Skill. Project specifics:
    correctness round on them; last, only when a review flagged readability, a wording-only polish of the documents
    the item changed, by a fresh delegate with the polish model, with the document checks rerun.
    A finding that needs a behavior change goes back to a delivery session.
-6. **Close** (review session). Record in the Plan the models and efforts that
-   ran, the review counts and reviewer usage, each finding's disposition and the reviewed SHAs.
-   Set the row `verified` with the commit, retire the Plan, commit, and
-   report.
+6. **Close** (last stage). Record the review results (stage-team Review
+   Count), set the row `verified` with the commit, retire the Plan, commit,
+   and report.
 
-A review applies to the revision it read: a later edit to code, tests, config
-or an authoritative meaning needs the affected checks and a new review. Three
-kinds of edit do not: the wording-only polish (meaning, values, IDs and links
-unchanged), the accepted `simplify` edits of step 5 and the
-behavior-preserving fixes its correctness round asks for (the affected checks
-and that round cover them), and the closeout bookkeeping of step 6.
+Which edits a review still covers follows stage-team Gate 2.
 
 ## 1. Limits
 

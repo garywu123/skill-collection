@@ -27,8 +27,9 @@ without rewriting the Plan.
 ## Weight
 
 Read the Map row's weight class and kind first; for a row without one, choose
-it by the `feature-map` Skill's `references/weight-classes.md`, plan by it, and
-report it for the Map row. A `mechanical` or `cleanup` row gets no Plan: its
+it by the Testing Strategy's class table, else the `feature-map` Skill's
+`references/weight-classes.md`, and plan by it; record it in the Map row only
+when authorized to edit the map, otherwise report it. A `mechanical` or `cleanup` row gets no Plan: its
 row is the instruction for `feature-delivery`, so report that and stop. A
 `design` row belongs to the Skill that owns its design document. A
 `light` Plan aims at 500 words: the change and exclusions; every affected
@@ -37,7 +38,7 @@ proof as cases and a focused filter; and one results line. Never skip the
 impact analysis or the open questions. Confirm the class against the
 consumers and tests you find. When planning finds a stronger signal, such as
 an undecided cross-row contract or a hidden consumer that changes the risk,
-escalate the class in the Map row with the reason; never downgrade it
+escalate the class the same way, with the reason; never downgrade it
 silently.
 
 ## Output
@@ -90,19 +91,18 @@ superseded instructions in the active view with a short decision and source
 locator; preserve unique evidence in existing history or retained references,
 including unresolved failures.
 
-Link to the Product Brief, the owning Feature Map, and the applicable
-Architecture Design and Testing Strategy sections instead of copying them. A
-legacy General Design or not-yet-migrated Map technical direction serves as the
-Architecture Design until `architecture-design` migrates it. Use the owning
-Map's actual path; a child map is under `docs/feature-maps/`, not
-`docs/feature-map.md`. When the map row cites `FS-*` requirements, list those
-IDs on the Sources line and express only this Feature's observable contribution
-in the Outcome; never copy or edit the Functional Specification from a Plan.
-Link a related Storyboard, `docs/storyboards/<feature-id>-*.html` or a topic
-Storyboard the request names, and reference its `S*` state and `T*`
-transition IDs instead of copying it; this Skill does not create one. For a UI Feature in a project whose design document defines an
-app shell, add one short UI placement line naming the shell regions this Feature
-uses and linking that document instead of restating it.
+Link the Product Brief, the owning Feature Map at its actual path (a child
+map is under `docs/feature-maps/`), and the applicable Architecture Design
+(or a legacy General Design or unmigrated Map technical direction until
+`architecture-design` migrates it) and Testing Strategy sections instead of
+copying them. List the row's cited `FS-*` IDs on the Sources line and state
+only this Feature's observable contribution in the Outcome; never copy or edit
+the Functional Specification. Link a related Storyboard
+(`docs/storyboards/<feature-id>-*.html` or a topic Storyboard the request
+names) and cite its `S*` state and `T*` transition IDs instead of copying it;
+never create one here. For a UI Feature whose design document defines an app
+shell, add one UI placement line naming the shell regions it uses and linking
+that document.
 
 Leave actual results `not run` until a command has really run, and never paste
 raw logs into the Plan. List a failure path only when this Feature can actually
@@ -219,8 +219,7 @@ becomes mandatory only when the user or project rules select it.
    `Step 10`, `Step 20`, leaving gaps for inserted steps; never use `S10`,
    which collides with Storyboard `S*` IDs. For a behavior-preserving
    simplification, plan revalidation of the intended observable behavior
-   without promoting accidental code behavior into a requirement. Reference
-   relevant Storyboard states and transitions by ID.
+   without promoting accidental code behavior into a requirement.
 5. Assess execution size, dependencies, and delegation as described below.
 6. Write the Plan and run the consistency check.
 
@@ -256,7 +255,8 @@ the Testing Strategy's `fast` regression when production code changes, and the
 now; name them, or state that none applies. Other gates and `stage` suites run
 at their checkpoint or development exit; note what the row contributes. When
 the Testing Strategy runs several gates through one command, filter to the
-owning gate classes and report the gap for `testing-strategy`.
+owning gate classes unless project rules require the complete command, and
+report the gap for `testing-strategy`.
 Earlier segments list only focused and consumer checks, so each runs once. Name each segment's focused checks as a
 runnable command or test filter, never "run the tests", so the executor does
 not fall back to the whole suite; a single-segment Plan names them apart from
@@ -269,9 +269,7 @@ IDs, reset the original baseline, or replenish the run's review budget.
 
 When one decision changes behavior that several delivered Features own, write
 one Plan for the whole change instead of reopening each Feature Plan, so it is
-designed, delivered, reviewed and regression-tested once. Use the Feature
-template at `docs/plans/<topic>.md`, unless the project has a canonical place,
-with these differences:
+designed, delivered, reviewed and regression-tested once. Differences from `feature` mode:
 
 - Sources name the decision's owner, such as a specification or design
   section or a review finding, and every affected Map row.
@@ -287,7 +285,7 @@ with these differences:
 - The decision or review document that requested the change links this Plan
   while it exists and the verifying revision after it is retired.
 
-Use the `feature` budgets. When the change needs a Map row of its own, such as
+When the change needs a Map row of its own, such as
 new observable behavior, stop and request it as in Workflow step 2.
 
 ## Standalone Validation

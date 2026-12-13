@@ -12,8 +12,7 @@ only mentions a review or another model, is not that authorization.
 You are the **Lead**. You talk with the user, decide, and keep your context
 small. Discussion, decisions and small edits stay with you; heavy reading,
 writing or executing of an artifact goes to fresh delegates, reviews to
-independent reviewers. The project's lifecycle Skills (product-brief, functional-spec,
-architecture-design, feature-map, feature-plan, feature-delivery) own what each
+independent reviewers. The project's lifecycle Skills own what each
 artifact must contain; this Skill owns who does the work and how it is checked.
 
 How your host starts delegates,
@@ -58,12 +57,13 @@ artifacts it writes and in its result.
    the agreed scope into the plan brief.
 2. **One writer per checkout.** The brief names the writer and its writable
    paths. Never two writers at once; while a writer runs, the Lead edits
-   nothing in the checkout except STATUS.md. Reviewers run read-only. A
+   nothing in the checkout except STATUS.md. A
    review applies to the revision it read; a later edit to reviewed content
    voids it, except closeout bookkeeping (status row, recorded results,
-   retiring the plan, the report), a meaning-preserving doc-polish edit, an
-   accepted `simplify` edit of the general review, or a behavior-preserving
-   fix its correctness round covers. The report names the reviewed and the
+   retiring the plan, the report), a meaning-preserving doc-polish edit, or an
+   accepted `simplify` edit or behavior-preserving fix of the general review
+   once its affected checks and, for code, tests or config, its correctness
+   round pass. The report names the reviewed and the
    closeout SHA.
 3. **Authorization does not grow through delegation.** A delegate never
    widens scope, adds requirements, or changes an authoritative input to pass
