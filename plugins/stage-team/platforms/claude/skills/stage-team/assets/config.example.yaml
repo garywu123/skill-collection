@@ -67,7 +67,7 @@ stages:                       # skill = logical lifecycle Skill name; executor: 
   architecture-design: { skill: architecture-design, role: architect,  executor: self, review: planning_deep }
   feature-map:         { skill: feature-map,         role: architect,  executor: self, review: bounds_single }
   feature-plan:        { skill: feature-plan,        role: architect,  executor: self,
-                         review: { planning: plan_single, structural: planning_deep } }   # structural: new concept, abstraction, option, contract, schema or migration (stage-work.md, Plan)
+                         review: { planning: plan_single, structural: planning_deep } }   # structural: a heavy item whose plan names a distinct risk for a second reviewer (stage-work.md, Plan)
   feature-delivery:    { skill: feature-delivery,    role: programmer, executor: self,
                          review: { slice: slice, integration: integration } }
   feature-review:      { skill: feature-delivery,    role: architect,  executor: self,
@@ -78,8 +78,8 @@ sequence: [feature-plan, feature-delivery, feature-review]   # stages the Lead r
 profiles:                     # weight class of the item's map row -> stages and review depth (references/stage-work.md, Profiles)
   mechanical: { sequence: [feature-delivery], integration: none }
   light:      { sequence: [feature-plan, feature-delivery], slice_review: none, general: folded }
-  standard:   { sequence: [feature-plan, feature-delivery, feature-review], slice_review: new_mechanism, general: folded }
+  standard:   { sequence: [feature-plan, feature-delivery], slice_review: new_mechanism, general: folded }
   heavy:      { sequence: [feature-plan, feature-delivery, feature-review], slice_review: stateful_or_new_mechanism, general: separate }
 row_kinds:                    # a non-code row's stages; its class still sets review depth
-  design:  { sequence: [feature-plan] }
+  design:  { sequence: [architecture-design] }   # the stage of the Skill that owns the design document
   cleanup: { sequence: [feature-delivery] }

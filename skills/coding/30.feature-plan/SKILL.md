@@ -14,13 +14,11 @@ simplification.
 ## Mode
 
 - `feature`, the default: one Feature Map row.
-- `validation`: one bounded question, such as feasibility, performance, or a
-  library or algorithm comparison, that a decision depends on. Use it when the
-  request asks for an experiment, spike, or feasibility check rather than a
-  Feature. See Standalone Validation.
-- `change`: one decided rule or simplification whose code change crosses
-  several delivered Map rows, such as an input limit enforced at every entry
-  or a shared refactor. See Change Plans.
+- `validation`: one bounded experiment, spike, feasibility or comparison
+  question that a decision depends on, rather than a Feature (Standalone
+  Validation).
+- `change`: one decided rule or simplification crossing several delivered
+  Map rows (Change Plans).
 
 A request to review an existing Plan checks it against
 [review criteria](references/review-criteria.md) and reports findings
@@ -28,9 +26,11 @@ without rewriting the Plan.
 
 ## Weight
 
-Read the Map row's weight class and kind first. A `mechanical` or `cleanup`
-row gets no Plan: its row is the instruction for `feature-delivery`, so report
-that and stop. A `design` row's Plan has no code Steps or product suites. A
+Read the Map row's weight class and kind first; for a row without one, choose
+it by the `feature-map` Skill's `references/weight-classes.md`, plan by it, and
+report it for the Map row. A `mechanical` or `cleanup` row gets no Plan: its
+row is the instruction for `feature-delivery`, so report that and stop. A
+`design` row belongs to the Skill that owns its design document. A
 `light` Plan aims at 500 words: the change and exclusions; every affected
 producer and consumer; open decisions, each with an example; the smallest
 proof as cases and a focused filter; and one results line. Never skip the
@@ -60,8 +60,7 @@ Word budgets, counted over the Plan and any linked detail folder together:
 | Current position | 100 words |
 | `## Implementation` / `## Validation` / `## Decisions` | 800 / 600 / 400 words |
 
-Link upstream content instead of repeating it, delete empty template
-sections, describe behavior rather than class or file inventories, and keep
+Delete empty template sections, describe behavior rather than class or file inventories, and keep
 each result to one short table cell. Over budget, first remove repetition,
 speculation, history and logs; a Plan that still does not fit probably holds
 several outcomes, so request a Map split as in Workflow step 2. Do not compress into shorthand: write full sentences, cite
@@ -89,7 +88,7 @@ Plan; its Validation table records only this Feature's checks and results. A fre
 repository references it names, without the prior conversation. Replace
 superseded instructions in the active view with a short decision and source
 locator; preserve unique evidence in existing history or retained references,
-including unresolved failures. Do not accumulate a narrative of every round.
+including unresolved failures.
 
 Link to the Product Brief, the owning Feature Map, and the applicable
 Architecture Design and Testing Strategy sections instead of copying them. A
@@ -122,8 +121,7 @@ when the tested behavior, source requirements, design contracts, and evidence
 remain valid. Reset affected results to `not run`; if this invalidates
 `verified`, set both documents to `planned` until delivery or revalidation
 begins. Pure wording or link corrections do not change
-status. A separate independently useful outcome belongs in a new Map row before
-it is planned.
+status.
 
 For an authorized change, the changed requirement or design is updated first
 by its owner, then every affected intermediate contract such as the
@@ -158,8 +156,7 @@ contradicted, proceed without an interview. Ask only unresolved questions whose
 answers change design or acceptance, in user terms, with a concrete scenario
 and a recommended answer, explaining the consequence: where and by whom
 the app is used, whether edits overlap, what data must survive a failure, or
-whether retrying manually is acceptable. Select only material questions, not
-a fixed interview. In existing scenario rows or decision prose, connect a
+whether retrying manually is acceptable. In existing scenario rows or decision prose, connect a
 proposed safeguard or test to its supported trigger, source, user consequence,
 and simplest acceptable behavior. Do not assume local use means trusted input
 or dispensable data. Search external sources only for a relevant uncertainty,
@@ -196,8 +193,7 @@ becomes mandatory only when the user or project rules select it.
 1. Read repository guidance, the brief, the target map row and its cited
    requirements, the applicable Architecture Design sections, the Testing
    Strategy when present, nearby code and tests, and any related Storyboard.
-   Resolve links from the actual owning Map rather than assuming
-   `docs/feature-map.md`. For `validation`, read only the request, its named
+   For `validation`, read only the request, its named
    sources, and the evidence the question needs.
 2. Confirm the Feature has one independently useful outcome. If it contains
    several, stop without planning them and return a scoped replanning request
@@ -242,15 +238,11 @@ context and diff limits, and group repetitions of a reviewed pattern. For
 substantial work, replace the implementation
 list with a compact table: segment ID such as `Step 10`, outcome, owned areas, prerequisites and
 shared contracts, applicable constraints, focused checks, and handoff with the
-remaining integration. Place boundaries where a behavior is verifiable and the
-work fits the executor's context and time allowance. When an orchestrator's
-subagent or CLI worker executes a segment, size it for that executor's
-context and time limit, leaving time for verification and a checkpoint. In
-stage-team session mode, a delivery session works through several Steps until
-its context budget, so size Steps by verifiability and context; the worker
-time limit applies only to CLI calls such as reviews. Either is an estimate;
-long commands may still time out. Group by verifiable behavior and actual dependencies, not speculative class
-inventories. A segment boundary is also a recovery point that an executor
+remaining integration. Place boundaries by verifiable behavior, real
+dependencies and executor limits: fit a subagent's or CLI worker's context
+and time limit, leaving room for checks and a checkpoint; in stage-team
+session mode size Steps by verifiability and context (worker time limits
+apply only to CLI calls such as reviews). A segment boundary is also a recovery point that an executor
 authorized to commit can commit on its own; the Plan itself authorizes no
 commit.
 
@@ -262,11 +254,12 @@ Reserve a final integration segment for the whole Feature's acceptance checks,
 the Testing Strategy's `fast` regression when production code changes, and the
 `Feature gate` suites whose property this row owns or a dependent row needs
 now; name them, or state that none applies. Other gates and `stage` suites run
-at their checkpoint or development exit; note what the row contributes.
+at their checkpoint or development exit; note what the row contributes. When
+the Testing Strategy runs several gates through one command, filter to the
+owning gate classes and report the gap for `testing-strategy`.
 Earlier segments list only focused and consumer checks, so each runs once. Name each segment's focused checks as a
-runnable command or test filter, such as a test-class or test-file filter,
-rather than "run the tests", so the executor does not fall back to the whole
-suite. A single-segment Plan likewise names its focused checks separately from
+runnable command or test filter, never "run the tests", so the executor does
+not fall back to the whole suite; a single-segment Plan names them apart from
 the final regression run. Reconcile Plan commands, Testing Strategy triggers and
 any orchestrator-configured checks, and name who runs each; an undefined
 `fast` suite does not imply the full suite. Multiple worker calls or sessions do not create new Feature
@@ -288,8 +281,8 @@ with these differences:
 - Happy and failure paths test the rule once in its owner tests, at the limit
   and just beyond it; other entries need one row each proving they route to
   that rule, not a copy of its boundary cases.
-- Its status is the Plan's own; affected Map rows and Feature Plans keep
-  theirs. An affected Feature Plan that still exists gains only one
+- Its status is the Plan's own, kept in step with its row when a Change Map
+  lists it; affected Feature rows and Plans keep theirs. An affected Feature Plan that still exists gains only one
   `## Decisions` line linking this Plan; a retired one needs nothing.
 - The decision or review document that requested the change links this Plan
   while it exists and the verifying revision after it is retired.
@@ -329,9 +322,7 @@ decision's owner, such as `architecture-design`.
 
 ## Consistency Check
 
-Before finishing, re-read the Workflow step 1 sources this Plan cites. Keep only Plan-specific execution, tests, and results here; link instead of
-repeating product, requirement, architecture, testing-rule, or visual-flow
-content. Confirm the current position matches the Plan's statuses, results, and
+Before finishing, re-read the Workflow step 1 sources this Plan cites. Confirm the current position matches the Plan's statuses, results, and
 blockers. Report a requirement the row cites but this Plan cannot deliver; do
 not weaken it. Fix stale references, names, dependencies, commands, and paths in
 this Plan and its Map row when the correction is mechanical. Report Storyboard
@@ -345,7 +336,8 @@ Check the budgets from the repository root when the project has the checker
 powershell -ExecutionPolicy Bypass -File scripts/Test-DocBudget.ps1 -Path <plan>,<detail folder if any> -MaxWords 2500 -Total -Section "Current position=100","Implementation=800","Validation=600","Decisions=400"
 ```
 
-Use `-MaxWords 2000` for a validation Plan and `1000` for a light Plan.
+Use `-MaxWords 2000` for a validation Plan, and `-MaxWords 1000` without
+`-Section` for a light Plan.
 Fix each overrun as described in Output, or report why the override holds.
 
 ## Completion

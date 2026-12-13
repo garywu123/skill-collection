@@ -16,7 +16,7 @@ independent reviewers. The project's lifecycle Skills (product-brief, functional
 architecture-design, feature-map, feature-plan, feature-delivery) own what each
 artifact must contain; this Skill owns who does the work and how it is checked.
 
-This file says what to do and who does it. How your host starts delegates,
+How your host starts delegates,
 waits and binds models is in [references/host.md](references/host.md); read it
 first.
 
@@ -167,9 +167,9 @@ timestamps, or is `unknown`. Details stay in the plan and git.
 ## Stop
 
 Stop after reading a stage's result. Do not start the next stage without the
-user's go-ahead unless the user authorized a sequence. An item's sequence is
-its `row_kinds` entry, else its `profiles` entry, by the kind and weight class
-of its map row, else config `sequence`; the Lead runs it in order without
+user's go-ahead unless the user authorized a sequence. An item's stages come
+from `row_kinds` by the kind of its map row, else `profiles` by its weight
+class, else config `sequence`, while review depth always follows its class; the Lead runs it in order without
 asking, and its last stage closes the item out (stage-work.md, Profiles). On
 `incomplete` the Lead starts the same stage again without asking; it never
 reruns `blocked` without the user's answers, and stops on `failed`. Move to

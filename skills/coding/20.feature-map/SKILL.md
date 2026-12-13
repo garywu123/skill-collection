@@ -8,33 +8,28 @@ disable-model-invocation: false
 
 Turn a Product Brief into a small build map. This is the only default document
 for MVP Feature outcomes, their dependencies and sequence, each row's weight,
-and delivery status. Shared technical direction and cross-feature architecture
-belong to the project's Architecture Design, owned by `architecture-design`;
-the map links it and never edits implementation.
+and delivery status. The map never edits implementation.
 
 ## Mode Selection
 
 A request to discuss or explore a map selects exploration: read the relevant
 inputs, discuss candidate outcomes, boundaries, dependencies, and delivery
 order, and distinguish confirmed decisions from suggestions. Do not write
-files, assign durable new IDs, or change delivery status. Missing product or
-technical decisions remain with their owning Skills. Ask only about decisions
-that change scope, dependencies, or acceptance.
+files, assign durable new IDs, or change delivery status. Ask only about
+decisions that change scope, dependencies, or acceptance.
 
 A concrete request to create, update, or finalize a map authorizes writing
 within that scope. The user may delegate the decomposition decisions; do not
-require approval for each routine row. Continue from confirmed discussion when
-available, then follow Output and Workflow. Readiness or leaving an
-interactive session does not authorize writing.
+require approval for each routine row. Readiness or leaving an interactive
+session does not authorize writing.
 
 ## Output
 
 For a single-map project, create or update `docs/feature-map.md` from
 [the template](assets/feature-map.template.md), unless the project already has
-one clear canonical map. A scale project uses the scale layout, a multi-row
-change a Change Map, both below.
+one clear canonical map.
 
-Keep the map concise and each Feature one independently useful outcome.
+Keep each Feature one independently useful outcome.
 Execution segments and subagent choices belong in the Plan; a long
 implementation alone does not justify another row. Give new Features stable
 IDs spaced by ten, such as `F10` and `F20`, unique across every child map; the
@@ -61,10 +56,8 @@ row, and do not copy requirement wording.
 
 ### Scale layout
 
-Use it only when the remaining MVP cannot be read clearly as one map, for
-example because several delivery stages with distinct requirement areas and
-dependencies no longer fit one coherent table; row or word count alone never
-justifies it. It needs a Functional Specification: when scale is clear and
+Use it only when the remaining MVP cannot be read clearly as one map; row or
+word count alone never justifies it. It needs a Functional Specification: when scale is clear and
 none exists, report why one map would lose useful boundaries, recommend that
 the user explicitly invoke `functional-spec`, and stop without creating the
 specification, Roadmap, or child maps. Ask only when cutting MVP scope versus
@@ -102,8 +95,7 @@ applies unchanged.
 ### Weight
 
 Each row's `Weight and minimum proof` cell names its class and the smallest
-evidence that verifies it, for example `light: historical inventory,
-independent values, threshold, run-level counts`. Select the class from the
+evidence that verifies it. Select the class from the
 Testing Strategy's class table, else from
 [the default classes](references/weight-classes.md): `mechanical`, `light`,
 `standard` or `heavy`, by failure consequence and independence of proof, not
@@ -122,14 +114,11 @@ Omit it when no evidence is needed before development exit.
 - Reopen the existing ID to correct, extend, or revalidate the same outcome;
   never create `v2` rows. A separate independently useful outcome gets a new
   ID, even when it uses an existing component.
-- When a linked Architecture Design or another upstream source changed,
-  identify every affected row and Plan. When recorded evidence no longer
-  proves the changed design or behavior, reset affected Plan results to
-  `not run` and move a `verified` row to `planned`, with its Plan when one
-  still exists (a retired Plan is reported for `feature-plan` to write anew);
-  keep `planned`, `in_progress`, or `blocked` only while truthful, and keep
-  both statuses synchronized. Report the Plan for `feature-plan` to revise;
-  do not rewrite its outcome, steps, or tests here.
+- When an upstream source changes, find the affected rows and Plans. Where
+  recorded evidence no longer holds, reset Plan results to `not run` and move
+  a `verified` row, with any existing Plan, to `planned`; keep other statuses
+  synchronized while truthful; report retired or affected Plans for
+  `feature-plan`, and never rewrite a Plan here.
 
 ### Status
 
@@ -172,13 +161,9 @@ migration.
 2. If product direction is missing or too unclear to map without inventing
    scope, report the missing decision and stop. Do not create or revise the
    Product Brief or Functional Specification here.
-3. Identify the smallest coherent set of outcomes or change rows and its
-   dependency order. Preserve existing IDs; give a new row the next unused
-   multiple of ten, or an unused number between two IDs when inserted.
-4. Decide whether the set fits one map, as Scale layout says.
-5. Link the Architecture Design and report any missing shared technical
-   decision.
-6. Write the rows, then run the second pass:
+3. Identify the smallest coherent set of outcomes or change rows, its
+   dependency order and layout, and link the Architecture Design.
+4. Write the rows, then run the second pass:
    1. Minimal change: remove speculative outcomes and infrastructure without
       a consumer, reuse existing proofs, and keep only independently
       necessary rows.
@@ -192,7 +177,7 @@ migration.
       and verification that another row owns.
    5. Coverage: run the consistency check; each development check has exactly
       one owning row.
-7. When the project has a persona file (rules in the `product-brief` Skill's
+5. When the project has a persona file (rules in the `product-brief` Skill's
    `references/persona.md`), run its persona pass for a flow the map misses
    or orders wrongly, and ask the user the material questions.
 
@@ -209,21 +194,16 @@ Before finishing, re-read the brief, every active `FS-*` requirement, the
 Roadmap, all maps, and any Storyboard or Feature Plan whose row or linked
 design changed. Report every active requirement assigned to no Map or future
 Roadmap row and every retired or missing ID still cited; an ID assigned only
-to the Roadmap is not delivered. Keep outcomes and dependencies only here,
-architecture only in the Architecture Design, product meaning only in the
-brief, and requirements only in the specification. Fix stale IDs, names,
+to the Roadmap is not delivered. Fix stale IDs, names,
 paths, and design links in maps. For each row about to be planned, check that
 the design sections it cites are complete enough to build from: every table
 or message it creates has physical types and nullability, every value the row
 copies or maps has a rule for NULL and unexpected values, and every worked
 example names its inputs. Report each gap as an open design question with an
-example (a reset row whose `reset_type` is NULL: copy, drop or fail?) instead
-of leaving it to the Plan. Copy a matching Plan's explicit status to its row
+example instead of leaving it to the Plan. Copy a matching Plan's explicit status to its row
 only when the Plan's recorded results and blockers still support the current
 sources; otherwise report the conflict. Never infer delivery progress from
-code or repository state. When a changed row or design invalidates visible
-states or planned behavior, reset evidence as Lifecycle says and report the
-Storyboard or Plan for revision.
+code or repository state. Report an invalidated Storyboard for revision.
 
 Check the budget of each written map from the repository root when the project
 has the checker (`coding-agent-instructions` installs it); otherwise report its

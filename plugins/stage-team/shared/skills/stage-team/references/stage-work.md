@@ -75,8 +75,7 @@ review). A kind maps each role to an ordered list of configured workers.
   changed since its last reply; the writer answers each new counter or hold.
   Limits and stop rules are Review Discussion's (SKILL.md), with the kind's
   `max_exchanges`, else `limits.max_exchanges`; an argument already answered
-  is not new evidence. Open disputes go to adjudication, business decisions
-  to the user.
+  is not new evidence.
 - **Missing bounds.** A `question` about a missing business bound is not
   exchanged: the writer records it as a Question (SKILL.md, Questions)
   and marks it `user`, dependent work waits (Gate 4), and a reviewer's
@@ -156,24 +155,26 @@ fit one bounded review, keep them separate.
 
 ## Profiles
 
-Config `profiles` maps the weight class of an item's map row to its stages
-and review depth; `row_kinds` gives a `design` or `cleanup` row its stages
-while its class sets review depth (SKILL.md, Stop).
+Values of config `profiles` and `row_kinds` (SKILL.md, Stop):
 
 - `sequence`: the stages that run. Without `feature-plan` the map row is the
-  instruction; without `feature-review` delivery closes out.
+  instruction; without `feature-review` delivery closes out, using
+  `feature-review`'s review kinds and `doc_polish`.
 - `slice_review`: `none`, `new_mechanism` (only a slice introducing a
   mechanism later Steps build on), or `stateful_or_new_mechanism` (also a
   slice changing persistent state such as schema, retention or progress).
-- `integration: none`: no integration or general review; an independent
-  review only of a deletion whose ownership is uncertain.
+- `integration: none`: no slice, integration or general review; an
+  independent review only of a deletion whose ownership is uncertain.
 - `general`: `folded` or `separate`.
+
+A non-code row's reviews use the document criteria of its owning Skill: a
+`light` cleanup gets one document review, a `mechanical` one none.
 
 **Closeout** belongs to the last stage: apply the accepted fixes, complete
 any required independent verification, record the results, mark the row
-`verified`, and retire the plan when one exists. A `design` row closes in
-`feature-plan` after its design review and document checks; authoritative
-design documents stay.
+`verified`, and retire the plan when one exists. A `design` row closes in the
+stage of its document's owning Skill after its review and document checks;
+the design documents stay.
 
 ## Review Count
 
@@ -181,9 +182,9 @@ The review kind's `max_reviews` (else `limits.max_reviews`) counts completed
 rounds per review kind and stage; a panel round counts once, exchanges and
 verification replies do not count, and a retry after an execution failure
 does not count. After each round the plan gets one line per reviewer: role,
-model and effort, run name and session, exchanges used, token usage, reviewed
-SHA, completed count, retries used (a
-retry is written there before it starts), open findings, next action. A new
+run name and session, reviewed SHA, completed count, retries used (a retry
+is written there before it starts), open findings, next action; model,
+effort, exchanges and token usage go in the stage result. A new
 writer continues from that line. A fix made after the last allowed review is
 committed, and the writer asks for a waiver or one more review (a Question).
 A waiver ends `done-unreviewed` with the open fix and the user's words.

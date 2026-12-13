@@ -7,8 +7,7 @@ disable-model-invocation: false
 # Feature Delivery
 
 Implement one Feature Plan end to end. The same plan is the work guide and the
-result record; do not create a second checklist or verification report. Delivery
-also supports behavior-preserving simplification. Before adding abstractions or
+result record; do not create a second checklist or verification report. Before adding abstractions or
 dependencies, check in order: reuse/delete/change existing code; existing
 repository facility; stdlib/framework/native platform; installed dependency;
 then minimum new code. Preserve validation, security, accessibility, and
@@ -25,8 +24,8 @@ Roadmap only when dependency order is material. Resolve the owning Map from the
 Plan link rather than assuming `docs/feature-map.md`. For a standalone
 validation Plan, follow Standalone Validation instead. For a Change Plan, read
 its decision source and every affected Map row and Feature Plan it names;
-statuses below then mean the Change Plan's own status, and affected Map rows
-keep theirs.
+statuses below then mean the Change Plan's own status, and its Change Map
+row's when one lists it; affected Feature rows keep theirs.
 
 For behavior-preserving simplification, these sources define intended behavior;
 existing code is evidence, not authority.
@@ -90,16 +89,13 @@ one planned segment and its focused checks before returning a checkpoint when
 more authorized work remains, as text, not as a report file. The summary
 must state the segment completed, actual acceptance/check evidence, changed
 areas and stable contracts, next unfinished segment, and relevant limitations.
-Use empty questions/outcomes and null blocker. This hands off to the same or a
-new executor session, as the orchestrator decides; it is not
+Use empty questions/outcomes and null blocker. This hands off to the same or a new executor session; it is not
 completion, an independent review pass, or a new revision. Do not checkpoint
 trivial work just to create sessions. As a **stage session** (stage-team with
 `delegation: session`), the session is the writer its brief names: it works
 through Steps until the Plan's checks or its context budget end the session,
 commits each checkpoint as the brief allows, and ends with the report file
-the brief names; it returns no per-segment text checkpoint. Whether it also
-closes the item (row `verified`, Plan retired) is the brief's call; in
-stage-team the last stage of the item's sequence closes it.
+the brief names; it returns no per-segment text checkpoint.
 
 At every segment boundary and before any checkpoint, update the Plan's current
 position: completed and next segment, remaining checks, and material blockers.
@@ -237,10 +233,10 @@ decision owner's document.
    At a segment boundary, run the segment's owner tests plus the tests that
    consume a public type, contract or endpoint the segment changed; run
    another layer's suite, such as frontend tests after a backend change, only
-   when a shared contract or DTO changed. When production code changed, run the
-   Testing Strategy's `fast` regression, build, lint, or type checks once, on
-   the final tree, before reporting `done`; that run supersedes earlier broad
-   runs, so do not repeat it per segment. Run a `Feature gate` suite whose
+   when a shared contract or DTO changed. The Testing Strategy's triggers govern;
+   these are the defaults. When production code changed, run its `fast`
+   regression, build, lint, or type checks once, on the final tree, before
+   reporting `done`. Run a `Feature gate` suite whose
    property this row owns, or whose answer a dependent row needs now, once
    after implementation and focused checks pass and before `done`; leave
    other gates to their checkpoint. Run a `stage` suite only in the
@@ -289,12 +285,10 @@ decision owner's document.
    report it to that document's owner. Move
    an open gate, such as a deferred measurement, to the Map row or Testing
    Strategy that owns it.
-   Set the Map row `verified` only when every planned scenario passes, no
-   blocker remains, and no selected independent gate is still pending. Then,
-   once every durable decision is placed, retire the Plan: delete it and its detail folder, point the Map row and any
-   link that named the Plan at the verifying revision, and leave the Plan's
-   content to git history. Within a selected gate, this retirement is the
-   finalizing writer's edit after the gate passes (Status). For a Change Plan,
+   With no selected gate pending and every durable decision placed, set the
+   Map row `verified`, delete the Plan and its detail folder (git keeps
+   them), and point the Map row and any link that named the Plan at the
+   verifying revision. For a Change Plan,
    its own row in the plan index or review document takes that link. When the
    Plan's Sources name review items, check them off in the review checklist
    as `done in <revision>`. When that leaves every item of that review
@@ -312,11 +306,8 @@ every document that received a promotion. Confirm the
 current position matches the recorded statuses, results, and blockers. Confirm
 each promoted decision reads as a current rule in its owning document and that
 no promotion restates a value another document owns. Record each result once,
-in the plan while it exists, and keep the map row to status and its link; a cited requirement is delivered
-only when at least one Map row cites it and every citing Map row is `verified`,
-so do not mark requirements anywhere else. Keep visual flow in the Storyboard
-and reference stable `S*` and `T*` IDs
-instead of copying it. Fix stale references, names, commands, and paths in the
+in the plan while it exists, and keep the map row to status and its link; never mark requirements
+elsewhere. Fix stale references, names, commands, and paths in the
 Plan, Map status, or implementation when the correction is mechanical. Report
 Storyboard behavior conflicts without editing the Storyboard; ask only when
 resolution needs a product, UI, or technical decision.

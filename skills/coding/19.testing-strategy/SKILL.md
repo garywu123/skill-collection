@@ -50,9 +50,7 @@ Include only what applies:
 - weight classes: the project's class table, starting from the `feature-map`
   Skill's `references/weight-classes.md` defaults, with a calibration line
   naming real rows per class;
-- a verification and review policy, starting from the template's defaults:
-  rigor reviews per Plan, which fixes are verified independently, the
-  threshold for review notes, and when documentation polish runs;
+- a verification and review policy, starting from the template's defaults;
 - regression triggers; and
 - conditions under which independent testing or review of a change is
   warranted.
@@ -61,7 +59,6 @@ State a command only when configuration, automation, or an observed successful
 run verifies it. Line coverage and a green exit code do not establish behavior
 coverage or assertion strength. Reuse adequate cases and strengthen existing
 assertions before adding cases, fixtures, mocks, or another test project.
-Apply this rule in Feature Plans; do not turn the strategy into a case list.
 
 ## Oracles And Measurement
 
@@ -78,9 +75,8 @@ versus steady state, workload, hardware, and repetitions. When no owner has set
 a budget, record it as an open decision; an observed value is a measurement,
 not a pass or fail criterion.
 
-Classify a suite by the promise it verifies and its cost, not by test level:
-a browser test can be the cheapest adequate focused test, and an integration
-suite can be expensive. A gate runs in the row that owns its property,
+Classify a suite by the promise it verifies and its cost, not by test
+level. A gate runs in the row that owns its property,
 including a capacity budget at its worst supported workload, or earlier when a
 dependent row needs the answer now; otherwise at the next map checkpoint.
 Stage suites cover cross-Feature journeys, real-data checks and capacity of
@@ -127,15 +123,9 @@ its owning source; report it instead of writing it here.
 
 ## Review Criteria
 
-- Each rule is reusable, sourced, and actionable; no per-feature case lists.
-- Algorithm and data rules name an independent oracle.
-- Requirements, oracles, and measurements are distinct; unknown budgets are
-  open decisions with owners, not invented thresholds.
-- Commands are verified; skip, discovery, and isolation rules prevent silent
-  non-execution.
-- Independent-testing conditions name concrete verification gaps.
-- Additional test levels or infrastructure close an identified coverage gap;
-  they do not merely repeat the same assertions at greater cost.
+Check the strategy against Output, Oracles And Measurement, and Evidence And
+Questions, and that skip, discovery, and isolation rules prevent silent
+non-execution.
 
 ## Consistency Check
 

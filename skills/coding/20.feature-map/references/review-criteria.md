@@ -34,8 +34,9 @@ and the user plan from.
   or missing ID is cited; requirement wording is not copied.
 - `Depends on` appears only where one outcome must exist before another, with
   no cycles.
-- IDs are multiples of ten, unique across child maps, and never reused or
-  renumbered; no `v2` rows.
+- New IDs are spaced by ten (a Change Map's with its topic prefix), unique
+  across child maps; no ID is reused or renumbered, existing ones included;
+  no `v2` rows.
 - Statuses are `planned`, `in_progress`, `blocked`, or `verified`; `blocked`
   names a concrete condition; each status matches its Plan's results, never
   code state. A row whose evidence an upstream change invalidated is reset.
