@@ -26,16 +26,15 @@ without rewriting the Plan.
 
 ## Weight
 
-Read the Map row's weight class and kind first. For a row without them,
+Read the Map row's weight class and kind first. If missing,
 choose them by the Testing Strategy's class table, else the `feature-map`
 Skill's `references/weight-classes.md`; record them in the Map row only when
-authorized to edit the map, otherwise report them. A `mechanical` or
-`cleanup` row gets no Plan (its row instructs `feature-delivery`), and a
-`design` row belongs to the Skill that owns its design document: report that
-and stop. A `light` Plan aims at 500 words and never skips the impact
-analysis or open questions: the change and exclusions; every affected
-producer and consumer; open decisions, each with an example; the smallest
-proof as cases and a focused filter; and one results line. Confirm the class
+authorized to edit the map, else report them. A `mechanical` or `cleanup`
+row needs no Plan (its row instructs `feature-delivery`), and a `design` row
+belongs to its design document's owning Skill: report that and stop. A
+`light` Plan aims at 500 words and keeps: the change and exclusions; every
+affected producer and consumer; open decisions, each with an example; the
+smallest proof as cases and a focused filter; and one results line. Confirm the class
 against the consumers and tests you find; on a stronger signal, such as a
 hidden consumer, escalate it the same way with the reason; never downgrade
 it silently.
@@ -276,8 +275,8 @@ change is designed, delivered, reviewed and regression-tested once. Differences 
 - Happy and failure paths test the rule once in its owner tests, at the limit
   and just beyond it; other entries need one row each proving they route to
   that rule, not a copy of its boundary cases.
-- Its status is the Plan's own, kept in step with its row when a Change Map
-  lists it; affected Feature rows and Plans keep theirs. An affected Feature Plan that still exists gains only one
+- Its status is the Plan's own and its Change Map row's; affected Feature
+  rows and Plans keep theirs. An affected Feature Plan that still exists gains only one
   `## Decisions` line linking this Plan; a retired one needs nothing.
 - The decision or review document that requested the change links this Plan
   while it exists and the verifying revision after it is retired.

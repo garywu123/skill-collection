@@ -78,7 +78,7 @@ project's instructions do not settle it.
 
 On `incomplete`, once the matching report exists and the claim is released,
 the Lead starts the next session of the same item and stage without asking
-(for `next: delivery` from the general review, a delivery session). It asks
+(for `next: feature-delivery` from the general review, a delivery session). It asks
 the user only for `blocked` or `failed` after the allowed retry. A stage
 session asks the user its own questions (SKILL.md, Questions), finishing
 every independent Step first and waiting with the claim in place; it sends

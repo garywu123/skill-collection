@@ -168,9 +168,10 @@ timestamps, or is `unknown`. Details stay in the plan and git.
 
 Stop after reading a stage's result. Do not start the next stage without the
 user's go-ahead unless the user authorized a sequence. An item's stages come
-from `row_kinds` by the kind of its map row, else `profiles` by its weight
-class, else config `sequence`, while review depth always follows its class; the Lead runs it in order without
-asking, and its last stage closes the item out (stage-work.md, Profiles). On
+from `row_kinds` by its map row's kind, else `profiles` by its weight class,
+else config `sequence`, with review depth always set by its class; the Lead
+runs them in order without asking, and the last closes the item out
+(stage-work.md, Profiles). On
 `incomplete` the Lead starts the stage its `next` names, else the same one,
 without asking; it never
 reruns `blocked` without the user's answers, and stops on `failed`. Move to

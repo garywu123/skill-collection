@@ -25,17 +25,17 @@ Plan link rather than assuming `docs/feature-map.md`. For a standalone
 validation Plan, follow Standalone Validation instead. For a Change Plan, read
 its decision source and every affected Map row and Feature Plan it names, and
 lifecycle documents only where they exist;
-statuses below then mean the Change Plan's own status, and its Change Map
-row's when one lists it; affected Feature rows keep theirs.
+statuses below then mean the Change Plan's and any Change Map row's;
+affected Feature rows keep theirs.
 
 For behavior-preserving simplification, these sources define intended behavior;
 existing code is evidence, not authority.
 
-A `mechanical` or `cleanup` change needs no Plan: its Map row, or without
-a map the user's request for that one change, is the instruction, so make its one change, run its equivalence or document check,
-record the result on the row, and close out after any independent review its
-class requires (a `light` cleanup's document review, or deletion of material
-whose ownership is uncertain). Otherwise stop and report the
+A `mechanical` or `cleanup` change needs no Plan: follow its Map row (or,
+without a map, the user's request) for that one change, run its equivalence
+or document check, record the result on the row, and close out after any
+independent review its class requires (a `light` cleanup's document review,
+or deleting material of uncertain ownership). Otherwise stop and report the
 missing item when the feature has no plan, its sources conflict, or an
 unresolved decision changes observable behavior. A replacement
 that the Plan's Sources record as already decided is not a conflict; implement
@@ -238,9 +238,9 @@ decision owner's document.
    when a shared contract or DTO changed. The Testing Strategy's triggers govern;
    these are the defaults. When production code changed, run its `fast`
    regression, build, lint, or type checks once, on the final tree, before
-   reporting `done`. Run a `Feature gate` suite whose
-   property this row owns, or whose answer a dependent row needs now, once
-   after implementation and focused checks pass and before `done`; leave
+   reporting `done`. Run each `Feature gate` suite this
+   row owns, or a dependent row needs now, once after implementation and
+   focused checks pass; leave
    other gates to their checkpoint. Run a `stage` suite only in the
    checkpoint row or validation Plan that owns it. A command that the
    orchestrator runs as a delivery check is not run again by you. Rerun a

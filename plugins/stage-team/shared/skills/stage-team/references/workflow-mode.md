@@ -74,7 +74,7 @@ The runner reads no file, so the Lead passes config values:
 - `limits.max_units`: min(the units this stage is expected to take + 1,
   config `limits.max_units_per_run`). For delivery the expected units are the
   remaining planned slices, integration unless `integration: none`, and
-  `review` and `closeout` when the stage closes out; for plan and review, the units
+  `review` when the stage closes out, plus `closeout` when polish runs; for plan and review, the units
   that stage is expected to take.
 - `preflight: true` on the first run in a project or after a host or config
   change; with no `stage` the run is the preflight alone. Show the user the

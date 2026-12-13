@@ -94,8 +94,8 @@ review). A kind maps each role to an ordered list of configured workers.
   policy that forbids every commit cannot complete the item; say so before
   delivery.
 - **Slice review.** For each slice before the last that the profile's
-  `slice_review` selects (else every slice before the last; integration reads
-  the last), one round of the `slice` review kind (role `rigor`,
+  `slice_review` selects (else every one; integration reads the last), one
+  round of the `slice` review kind (role `rigor`,
   code, slice form), on the diff from the last slice review's reviewed SHA (the
   item's base for the first) to the slice commit, so fixes awaiting
   verification are read too; later Steps are pending; the writer pauses
@@ -135,7 +135,7 @@ is the last stage), in this order:
 3. When those edits touched code, tests or config, one round of
    `feature-review`'s `correctness` kind (role `rigor`, code, correctness
    form) on the diff since the last reviewed SHA. A finding that needs a
-   behavior change returns `incomplete` with `next: delivery`, or, when
+   behavior change returns `incomplete` with `next: feature-delivery`, or, when
    delivery closes out, is fixed there and verified by impact.
 4. Last, with `doc_polish` configured and only when a review flagged
    readability: a
@@ -167,9 +167,9 @@ Values of config `profiles` and `row_kinds` (SKILL.md, Stop):
 A non-code row has no plan and records its review line in the stage
 result. A `design` row uses its owning Skill's stage review and closes there
 after its document checks; the design documents stay. A `light` cleanup gets
-one review, of the kind `stages.feature-plan.review` names for `planning`,
-instead of the stage's code reviews, against its owning Skill's criteria,
-else the sources it documents; a `mechanical` one gets none.
+one review of `stages.feature-plan.review`'s `planning` kind instead of code
+reviews, against its owning Skill's criteria, else the sources it documents;
+a `mechanical` one gets none.
 
 **Closeout** belongs to the last stage: apply the accepted fixes, complete
 any required independent verification, record the results and, when

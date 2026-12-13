@@ -39,7 +39,7 @@ session resuming the work read it.
 - A failure path appears only where this Feature can cause or must handle it,
   with its trigger and safe observable result.
 - Focused checks are runnable commands or filters; the final segment names the
-  `fast` regression and the gates this row owns; a `stage` suite only in its owning checkpoint row.
+  `fast` regression and the gates this row owns; a `stage` suite only in its owning checkpoint row or validation Plan.
 - Results stay `not run` until really run. The current position matches
   statuses, results, and blockers; the status matches the Map row.
 - The Plan links upstream content and reports a requirement it cannot deliver

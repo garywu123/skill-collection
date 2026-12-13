@@ -107,8 +107,8 @@ reviewers stay in the Plan.
 
 A `## Checkpoints` section names each shared expensive check before
 development exit: its owner row, the evidence it requires, and what it
-unlocks (planning of a row, dependent implementation, or the end of a
-stage). Omit it when none is needed.
+unlocks (row planning, dependent implementation, or stage exit). Omit it
+when none is needed.
 
 ### Lifecycle
 
@@ -169,8 +169,8 @@ report the pending migration.
       necessary rows.
    2. Contracts and bridges: every contract a row creates or consumes is
       decided, with its source, before its first dependent row (a checkpoint
-      may unlock that row's planning); a temporary structure that a later row
-      removes is avoided by reordering, or names its removal row.
+      may unlock that row's planning); avoid a temporary structure that a later
+      row removes by reordering, or name its removal row.
    3. Weight: assign each row its class and, for a non-code row, its kind.
    4. Checkpoints and pruning: place shared expensive checks on a
       foundation, measurement or exit checkpoint, and remove repeated runs

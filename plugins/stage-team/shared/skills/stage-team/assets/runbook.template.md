@@ -32,8 +32,8 @@ follow the stage-team Skill. Project specifics:
    Stages and context budget, Delivery schedule).
    After each Step: <build command> and the focused tests of the changed
    code; each Step makes its own document edits. Each slice (normally one
-   or two coherent Steps) ends green with a local commit and, when the
-   profile selects it, a slice review, unless the schedule defers it to a
+   or two coherent Steps) ends green with a local commit and, for a slice
+   before the last that the profile selects, a slice review, unless the schedule defers it to a
    named later review: one correctness
    round on the slice's diff, its findings discussed with the reviewer, its
    fixes applied, checked and committed before the next slice (stage-team
