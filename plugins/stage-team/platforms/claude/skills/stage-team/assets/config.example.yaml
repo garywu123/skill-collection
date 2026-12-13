@@ -72,7 +72,14 @@ stages:                       # skill = logical lifecycle Skill name; executor: 
                          review: { slice: slice, integration: integration } }
   feature-review:      { skill: feature-delivery,    role: architect,  executor: self,
                          review: { general: general, correctness: correctness },   # correctness: one round when the review's own edits touch code, tests or config
-                         fold_into_integration: structural,   # no new concept, abstraction, option, contract, schema or migration (stage-work.md, General Review)
-                         doc_polish: { skill: humanizer, when: flagged_or_user_doc_changed } }   # models.<host>.polish; runs last
+                         doc_polish: { skill: humanizer, when: flagged } }   # models.<host>.polish; runs last
 
-sequence: [feature-plan, feature-delivery, feature-review]   # stages the Lead runs per item without asking
+sequence: [feature-plan, feature-delivery, feature-review]   # stages the Lead runs per item without asking when no profile or row kind applies
+profiles:                     # weight class of the item's map row -> stages and review depth (references/stage-work.md, Profiles)
+  mechanical: { sequence: [feature-delivery], integration: none }
+  light:      { sequence: [feature-plan, feature-delivery], slice_review: none, general: folded }
+  standard:   { sequence: [feature-plan, feature-delivery, feature-review], slice_review: new_mechanism, general: folded }
+  heavy:      { sequence: [feature-plan, feature-delivery, feature-review], slice_review: stateful_or_new_mechanism, general: separate }
+row_kinds:                    # a non-code row's stages; its class still sets review depth
+  design:  { sequence: [feature-plan] }
+  cleanup: { sequence: [feature-delivery] }

@@ -4,20 +4,25 @@
 
 **Architecture:** [Architecture Design](architecture.md)
 
+**Development exit:** open
+
 <Link the project's actual Architecture Design, or write `None yet` until one
 exists. When a Functional Specification exists, link it here and add the
-`Requirements` column. In a child map, use paths relative to that file.
-Otherwise delete this note and that column.>
+`Requirements` column. A Change Map is titled by its topic and links its
+decision source instead of the Product Brief. Add live acceptance, deployment
+and user acceptance lines only when the stage needs them. In a child map, use
+paths relative to that file. Delete this note.>
 
 ## MVP Features
 
-| ID | Feature | User outcome | Requirements | Depends on | Status |
+| ID | Outcome | Requirements | Depends on | Weight and minimum proof | Status |
 |---|---|---|---|---|---|
-| F10 | <short name> | <one observable result> | `FS-AAA-001` | None | planned |
+| F10 | <short name: one observable result> | `FS-AAA-001` | None | <class: smallest evidence> | planned |
 
-Use `planned`, `in_progress`, `blocked`, or `verified`. Use `blocked` only when
-a named, concrete condition prevents progress; otherwise active work is
-`in_progress`.
+## Checkpoints
+
+- <Checkpoint, its owner row, the evidence it requires, and what it unlocks.
+  Delete this section when no evidence is needed before development exit.>
 
 ## Stage Exclusions
 

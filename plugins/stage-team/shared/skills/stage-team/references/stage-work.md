@@ -20,13 +20,12 @@ reviewers.
   - **Documents.** Each Step makes the document edits its change owns, so its
     slice review reads them; the last Step keeps only whole-item checks and
     cross-document consistency.
-- **Sizes.** Return rough `step_sizes` (`S`/`M`/`L` from the changed areas,
-  the tests moved and the new mechanisms) and suggested slices in `handoff`.
+- **Sizes.** Return rough `step_sizes` (`S`/`M`/`L`) and suggested slices in `handoff`.
   They guide scheduling, not slice boundaries.
 - **Plan review.** The stage's review kind (normally `planning`) reviews the
-  written artifact (Reviews). When the stage's `review` also names a
-  `structural` kind, the plan review uses it instead when the plan adds a new
-  concept, abstraction, option, public contract, schema or migration; the
+  written artifact once (Reviews); later rounds only verify blocking fixes.
+  When the stage's `review` also names a `structural` kind, a `heavy` item
+  whose plan names a distinct risk for a second reviewer uses it instead; the
   plan's review line says which kind and why. The same applies to every document
   stage (Product Brief, Functional Specification, Architecture Design,
   Feature Map): the artifact is that document, its criteria the owning
@@ -54,8 +53,7 @@ review). A kind maps each role to an ordered list of configured workers.
   reviewer must check against.
 - **Panel round.** Start every reviewer of the round, wait for all, then run
   Review Discussion (SKILL.md): one ledger, the exchanges below, verification
-  of accepted fixes. After fixes, only the reviewers whose findings changed
-  verify, each in its session; a new full round follows only a rewrite of the
+  of accepted fixes by impact. A new full round follows only a rewrite of the
   artifact.
 - **Sessions.** A review subject is one artifact under review in one stage:
   the document or plan, one slice, the integration diff, the general review,
@@ -71,27 +69,19 @@ review). A kind maps each role to an ordered list of configured workers.
   tokens (cli-worker `usage`); its prompt is the full review
   template with the ledger so far as `Earlier rounds`.
 - **Exchange.** After the writer answers the merged ledger, exchanges run
-  while a finding is disputed: countered, disagreed or held, or an accepted
-  remedy another reviewer disputes or that adds a mechanism. Each exchange
-  resumes every reviewer that raised or disputes such a finding, with the
-  ledger rows changed since its last reply; the writer then answers each new
-  counter or hold (accept, counter, disagree with evidence, or a cheap check
-  that tells the positions apart). Stop when nothing is disputed, when an
-  exchange changes no position and adds no evidence, or after the kind's
-  `max_exchanges` (else `limits.max_exchanges`, default 2). Disputes still
-  open go to adjudication (SKILL.md, Review Discussion), business decisions
-  to the user. A reviewer changes position only on evidence it checked (a
-  source line, a test, a counterexample), never on the writer's argument
-  alone; an argument already answered is not new evidence.
-- **Missing bounds.** A `question` about a missing business bound (tolerance,
-  range, scale, horizon, trust boundary, failure handling, manual fallback)
-  closes only with a source that records the bound or the user's answer,
-  never with the writer's or a reviewer's argument, and is not exchanged. The
-  writer records it as a Question (SKILL.md, Questions) and marks it `user`
-  in the ledger; dependent work waits (Gate 4). A reviewer's withdrawal
-  without a source or an answer leaves it open.
-- **Usage.** Record each reviewer run's `usage` (cli-worker run record) in
-  the review line. The stage result's `reviewer_usage` adds up each reviewer
+  while a finding is disputed (countered, disagreed or held, or an accepted
+  remedy another reviewer disputes or that adds a mechanism). Each resumes
+  every reviewer that raised or disputes such a finding with the ledger rows
+  changed since its last reply; the writer answers each new counter or hold.
+  Limits and stop rules are Review Discussion's (SKILL.md), with the kind's
+  `max_exchanges`, else `limits.max_exchanges`; an argument already answered
+  is not new evidence. Open disputes go to adjudication, business decisions
+  to the user.
+- **Missing bounds.** A `question` about a missing business bound is not
+  exchanged: the writer records it as a Question (SKILL.md, Questions)
+  and marks it `user`, dependent work waits (Gate 4), and a reviewer's
+  withdrawal without a source or the user's answer leaves it open.
+- **Usage.** The stage result's `reviewer_usage` adds up each reviewer
   session: the last run's total for agy and Codex (a resumed run reports the
   whole conversation), the sum of its runs for claude.
 
@@ -110,7 +100,8 @@ review). A kind maps each role to an ordered list of configured workers.
   finished implementation is committed before the integration review. A
   policy that forbids every commit cannot complete the item; say so before
   delivery.
-- **Slice review.** One round of the `slice` review kind (role `rigor`,
+- **Slice review.** For the slices the profile's `slice_review` selects
+  (else every slice), one round of the `slice` review kind (role `rigor`,
   code, slice form), on the diff from the last slice review's reviewed SHA (the
   item's base for the first) to the slice commit, so fixes awaiting
   verification are read too; later Steps are pending; the writer pauses
@@ -126,19 +117,19 @@ review). A kind maps each role to an ordered list of configured workers.
   Question. The plan's review line names the slice's Steps, the round, the
   reviewed SHA or snapshot and the fixes awaiting verification, besides the
   Review Count fields.
-- **Integration review.** It closes delivery: the `integration` review kind
+- **Integration review.** The `integration` review kind
   (role `rigor`, code, integration form), against `max_reviews`, once
   every Step and the item's checks are done. It reads slice-reviewed code for
-  how the Steps fit together (contracts across Steps, end-to-end gates,
-  document consistency, open slice findings) and, in full, the commits no
+  how the Steps fit together and, in full, the commits no
   slice review read and the fixes awaiting verification; without slice
-  reviews it is a full review of the whole diff. Then return
-  `done-reviewed` without closing the item: the status row and the plan stay
-  open for the general review.
+  reviews it is a full review of the whole diff. When delivery is the item's
+  last stage, continue with General Review steps 2 to 5; otherwise return
+  `done-reviewed` without closing the item.
 
 ## General Review
 
-A fresh writer (stage `feature-review`), in this order:
+A fresh writer (stage `feature-review`, or the delivery writer when delivery
+is the last stage), in this order:
 
 1. The `general` review kind (role `simplicity`, code) on the whole item
    diff, with the plan's `Non-goals and precision` and the recorded bounds as
@@ -150,20 +141,39 @@ A fresh writer (stage `feature-review`), in this order:
    `correctness` review kind (role `rigor`, code, correctness form) on the
    diff since the delivery's reviewed SHA. A finding that needs a behavior
    change returns `incomplete` with `next: delivery`.
-4. Last, with `doc_polish` in the stage and only when a review flagged
-   readability or the item materially changed a user-facing document: a
+4. Last, with `doc_polish` configured and only when a review flagged
+   readability: a
    fresh delegate with the polish model (never a CLI worker), briefed from
    [doc-polish.template.md](../assets/doc-polish.template.md), edits wording
    only in the documents the item changed; read its diff, run the document
    checks and commit it.
-5. Closeout: the status row (`verified`), the plan's retirement, the result.
+5. Closeout (Profiles).
 
-**Folded general review.** When the stage config allows it
-(`fold_into_integration: structural`) and the item adds no new concept,
-abstraction, option, public contract, schema or migration, the integration
+**Folded general review.** With profile `general: folded`, the integration
 review also carries the `simplicity` checks in the same reviewer's prompt,
 and the general review is only steps 2 to 5. When the combined scope does not
 fit one bounded review, keep them separate.
+
+## Profiles
+
+Config `profiles` maps the weight class of an item's map row to its stages
+and review depth; `row_kinds` gives a `design` or `cleanup` row its stages
+while its class sets review depth (SKILL.md, Stop).
+
+- `sequence`: the stages that run. Without `feature-plan` the map row is the
+  instruction; without `feature-review` delivery closes out.
+- `slice_review`: `none`, `new_mechanism` (only a slice introducing a
+  mechanism later Steps build on), or `stateful_or_new_mechanism` (also a
+  slice changing persistent state such as schema, retention or progress).
+- `integration: none`: no integration or general review; an independent
+  review only of a deletion whose ownership is uncertain.
+- `general`: `folded` or `separate`.
+
+**Closeout** belongs to the last stage: apply the accepted fixes, complete
+any required independent verification, record the results, mark the row
+`verified`, and retire the plan when one exists. A `design` row closes in
+`feature-plan` after its design review and document checks; authoritative
+design documents stay.
 
 ## Review Count
 

@@ -21,9 +21,9 @@ and the user plan from.
   answered by it. A stage that clearly omits something with no recorded
   decision becomes a user question.
 - Later ideas sit in `## Later` without status.
-- No internal artifact (a schema, shared type, or route) is a row. A foundation
-  stage provides a separately verifiable capability used by several later
-  stages.
+- No internal artifact (a schema, shared type, or route) is a row, except a
+  separately verifiable one in a Change Map. A foundation stage provides a
+  separately verifiable capability used by several later stages.
 - The scale layout is used only when one map cannot stay readable and a
   specification exists. A missing shared technical decision is reported for
   `architecture-design`.
@@ -39,6 +39,11 @@ and the user plan from.
 - Statuses are `planned`, `in_progress`, `blocked`, or `verified`; `blocked`
   names a concrete condition; each status matches its Plan's results, never
   code state. A row whose evidence an upstream change invalidated is reset.
+- Each row's class follows the strongest signal of the changed behavior,
+  traced through its writes and consumers; its minimum proof is the smallest
+  evidence that verifies it. Each development check has one owning row; a
+  shared expensive check sits on a checkpoint that names what it unlocks;
+  stage acceptance does not block row verification.
 - For a row about to be planned, the design sections it cites are complete
   enough to build from: physical types and nullability, rules for NULL and
   unexpected values, worked examples that name their inputs. A gap is an open
@@ -48,8 +53,8 @@ and the user plan from.
 
 ## Not a finding
 
-- Missing test cases, acceptance checklists, execution segments, or delegation
-  choices; they belong in the Feature Plan.
+- Missing test cases, commands, slices, reviewers, execution segments, or
+  delegation choices; they belong in the Feature Plan.
 - Missing architecture, technology, or shared constraints; their presence is
   the finding.
 - A long implementation kept in one row, or absent milestones.

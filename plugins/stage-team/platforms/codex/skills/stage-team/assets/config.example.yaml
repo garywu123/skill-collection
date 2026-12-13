@@ -65,7 +65,14 @@ stages:
                          review: { slice: slice, integration: integration } }
   feature-review:      { skill: feature-delivery, role: architect, executor: self,
                          review: { general: general, correctness: correctness },
-                         fold_into_integration: structural,
-                         doc_polish: { skill: humanizer, when: flagged_or_user_doc_changed } }
+                         doc_polish: { skill: humanizer, when: flagged } }
 
 sequence: [feature-plan, feature-delivery, feature-review]
+profiles:                     # weight class of the item's map row -> stages and review depth (references/stage-work.md, Profiles)
+  mechanical: { sequence: [feature-delivery], integration: none }
+  light:      { sequence: [feature-plan, feature-delivery], slice_review: none, general: folded }
+  standard:   { sequence: [feature-plan, feature-delivery, feature-review], slice_review: new_mechanism, general: folded }
+  heavy:      { sequence: [feature-plan, feature-delivery, feature-review], slice_review: stateful_or_new_mechanism, general: separate }
+row_kinds:                    # a non-code row's stages; its class still sets review depth
+  design:  { sequence: [feature-plan] }
+  cleanup: { sequence: [feature-delivery] }

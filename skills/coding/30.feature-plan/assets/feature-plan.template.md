@@ -24,6 +24,8 @@
 
 **Out:** <nearby behavior left to another feature>
 
+**Producers and consumers:** <every producer and reader of the changed behavior, including tests, fixtures, setup scripts and oracles>
+
 **Non-goals and precision:** <what this Feature deliberately does not handle or measure, and the precision, range, or scale it is built for, with source; for example "simulation only, positions to 0.1 m, per FS-QLT-3">
 
 <A reviewer finding about something listed here is answered by this line, not by new work. Delete this note.>

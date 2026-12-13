@@ -26,11 +26,11 @@ level: no Feature Lead and no stage sessions.
   `workers`, `fixes_awaiting`, `commits`, `unit_count`, `metrics`), then update
   STATUS.md.
 - **Next.**
-  - `done-reviewed` or `done-unreviewed`: start the next stage of config
-    `sequence` at once, with `handoff` copied verbatim into its brief. A plan
+  - `done-reviewed` or `done-unreviewed`: start the item's next stage
+    (SKILL.md, Stop) at once, with `handoff` copied verbatim into its brief. A plan
     result with non-empty `semantics` first goes to the user once (each rule
     with its example and proposal); the answers go into the delivery run's
-    `answers`. After `feature-review`, clear the item's worker logs
+    `answers`. After the item's last stage, clear its worker logs
     (workers.md, Logs).
   - `incomplete`: start the same stage again without asking.
   - `blocked`: ask the user each question in their language, with its
@@ -67,8 +67,9 @@ The runner reads no file, so the Lead passes config values:
 - `skill`, `skill_path`: the name and folder this Skill was loaded from;
   units load exactly that copy.
 - `writer`, `judge`, `polish`: from `models.<host>` in the config; `host.md`
-  says which extra keys the host accepts. `polish` is `null` when the stage
-  has no `doc_polish`.
+  says which extra keys the host accepts. `polish` comes from
+  `stages.feature-review.doc_polish` for the stage that runs the general
+  review steps (stage-work.md, General Review), else `null`.
 - `limits.max_units`: min(the units this stage is expected to take + 1,
   config `limits.max_units_per_run`). For delivery the expected units are the
   remaining planned slices plus integration; for plan and review, the units
@@ -106,7 +107,8 @@ runner's schema. It follows SKILL.md, [stage-work.md](stage-work.md) and
   - `plan`: later plan units write the Steps and run the plan reviews.
   - `slice`: one slice: its Steps, commit, slice review, settled fixes.
   - `integration`: the integration review, always in its own unit.
-  - `review`: the general review up to doc polish; `closeout` finishes it.
+  - `review`: the general review steps up to doc polish, also in a delivery
+    stage that closes out; `closeout` finishes it.
 
   When the stage is finished, return its final result; otherwise
   `incomplete` with `next`.

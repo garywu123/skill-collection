@@ -16,8 +16,11 @@ follow the stage-team Skill. Project specifics:
   status file, and for the first row that is not `verified` starts its
   Feature Lead (<when the user authorized running the rows in order | on the
   user's go-ahead>).
-- **Feature Lead** aligns the item's scope with the user, then runs config
-  `sequence`: a plan session, delivery sessions, a general review session.
+- **Feature Lead** aligns the item's scope with the user, then runs the
+  item's sequence: the config `profiles` entry of the weight class in its map
+  row (a lighter class skips stages and reviews as the stage-team Skill's
+  Profiles says), else config `sequence`: a plan session, delivery sessions,
+  a general review session.
 - **Writer** of each stage commits on `<branch>` with subjects starting with
   the item ID (`<ID>: ...`) and keeps the item's status in its map row.
 
@@ -49,8 +52,7 @@ follow the stage-team Skill. Project specifics:
    on the whole item diff against the Plan's non-goals and recorded bounds
    (code, design, complexity, over-engineering, document readability); the `simplify` findings the session accepts, with the
    affected checks rerun; when those edits touch code, tests or config, a
-   correctness round on them; last, only when a review flagged readability or
-   a user-facing document changed materially, a wording-only polish of the documents
+   correctness round on them; last, only when a review flagged readability, a wording-only polish of the documents
    the item changed, by a fresh delegate with the polish model, with the document checks rerun.
    A finding that needs a behavior change goes back to a delivery session.
 6. **Close** (review session). Record in the Plan the models and efforts that

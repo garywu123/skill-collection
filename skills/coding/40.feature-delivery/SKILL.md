@@ -31,8 +31,11 @@ keep theirs.
 For behavior-preserving simplification, these sources define intended behavior;
 existing code is evidence, not authority.
 
-Stop and report the missing item when the feature has no plan, its sources
-conflict, or an unresolved decision changes observable behavior. A replacement
+A `mechanical` or `cleanup` Map row needs no Plan: the row is the
+instruction, so make its one change, run its equivalence or document check,
+record the result on the row, and close out. Otherwise stop and report the
+missing item when the feature has no plan, its sources conflict, or an
+unresolved decision changes observable behavior. A replacement
 that the Plan's Sources record as already decided is not a conflict; implement
 it and promote it in Delivery Loop step 6. Delivery never edits the Functional
 Specification, Architecture Design, Testing Strategy, Roadmap or other owner
@@ -96,7 +99,7 @@ through Steps until the Plan's checks or its context budget end the session,
 commits each checkpoint as the brief allows, and ends with the report file
 the brief names; it returns no per-segment text checkpoint. Whether it also
 closes the item (row `verified`, Plan retired) is the brief's call; in
-stage-team a later general review session closes it.
+stage-team the last stage of the item's sequence closes it.
 
 At every segment boundary and before any checkpoint, update the Plan's current
 position: completed and next segment, remaining checks, and material blockers.
@@ -170,11 +173,17 @@ the gate row `not run`, keep both statuses `in_progress`, and report readiness.
 Set `verified` only after every selected gate has passed against the final
 relevant revision; that write, with the Plan retirement in Delivery Loop step
 6, belongs to the writer that finalizes: the orchestrator when this Skill runs
-as its subagent, the stage session its brief names (in stage-team, the general
-review session) in session mode, otherwise the executor in a later call or a
+as its subagent, the stage session its brief names (in stage-team, the last stage
+of the item's sequence) in session mode, otherwise the executor in a later call or a
 narrow finalization step the requester authorizes; never a read-only
 Reviewer, and it permits no further repair. Orchestrator acceptance of
 an unfinished review is not an independent pass. Without a selected gate, the completion path below applies.
+
+Verify a review fix by its impact, not its label. You self-verify wording,
+comments, bookkeeping and additive tests that pass. A fix that changes
+production logic, SQL or schema, a contract, or weakens or deletes an
+assertion is verified independently: by the next scheduled review, else one
+reply from its raiser. Never schedule a review round only to verify notes.
 
 ## Standalone Validation
 
@@ -228,13 +237,14 @@ decision owner's document.
    At a segment boundary, run the segment's owner tests plus the tests that
    consume a public type, contract or endpoint the segment changed; run
    another layer's suite, such as frontend tests after a backend change, only
-   when a shared contract or DTO changed. Run the Testing Strategy's `fast`
-   regression, build, lint, or type checks once, on the final tree, before
-   reporting `done`; that run supersedes earlier broad runs, so do not repeat
-   it per segment. Run each applicable `Feature gate` suite, such as UI flows
-   or capacity, once after implementation and focused checks pass and before
-   `done`; an edit near that code does not trigger it earlier. Run a `stage`
-   suite only when a validation Plan requests it. A command that the
+   when a shared contract or DTO changed. When production code changed, run the
+   Testing Strategy's `fast` regression, build, lint, or type checks once, on
+   the final tree, before reporting `done`; that run supersedes earlier broad
+   runs, so do not repeat it per segment. Run a `Feature gate` suite whose
+   property this row owns, or whose answer a dependent row needs now, once
+   after implementation and focused checks pass and before `done`; leave
+   other gates to their checkpoint. Run a `stage` suite only in the
+   checkpoint row or validation Plan that owns it. A command that the
    orchestrator runs as a delivery check is not run again by you. Rerun a
    broad or gate suite only after a later change to its declared inputs or
    an unresolved failure.

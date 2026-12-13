@@ -16,7 +16,7 @@ supports this mode use it.
   `feature-lead` role one Lead does both levels.
 - **Feature Lead.** It takes no claim and writes only STATUS.md and its briefs
   and report under `.stage-team/`. It aligns scope first (SKILL.md, Gates 1),
-  then runs config `sequence` for its item as the Lead of those stage
+  then runs its item's sequence (SKILL.md, Stop) as the Lead of those stage
   sessions, copying each stage report's `handoff` into the next brief. While
   it is active only it writes STATUS.md. To end, it finishes its STATUS.md
   lines, then writes `.stage-team/reports/<item>-feature-<own id>.yaml` last;

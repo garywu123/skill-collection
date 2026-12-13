@@ -16,6 +16,9 @@ session resuming the work read it.
 
 - The outcome matches the Map row and is one independently useful outcome;
   several outcomes call for a replanning request, not more steps.
+- The Plan's size and slicing match the row's weight class; every producer
+  and consumer of the changed behavior is named, and a stronger signal than
+  the class escalates it in the Map row instead of hiding inside the Plan.
 - `Non-goals and precision` is present with sources. A finding about a listed
   non-goal is answered by citing it; changing one needs the user.
 - Each bound that changes design or acceptance comes from a source or a user
@@ -35,12 +38,13 @@ session resuming the work read it.
 - A failure path appears only where this Feature can cause or must handle it,
   with its trigger and safe observable result.
 - Focused checks are runnable commands or filters; the final segment names the
-  `fast` regression and applicable Feature gates; no `stage` suite is scheduled.
+  `fast` regression and the gates this row owns; no `stage` suite is scheduled.
 - Results stay `not run` until really run. The current position matches
   statuses, results, and blockers; the status matches the Map row.
 - The Plan links upstream content and reports a requirement it cannot deliver
   instead of weakening it.
-- Steps use `Step 10`, never `S10`. Budgets hold: 2,500 words, validation 2,000.
+- Steps use `Step 10`, never `S10`. Budgets hold: 2,500 words, light 1,000,
+  validation 2,000.
 - A Change Plan tests the rule once at its limit and just beyond. A validation
   Plan takes decision criteria from its requester and keeps status apart from
   its conclusion.

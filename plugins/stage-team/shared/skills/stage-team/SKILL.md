@@ -10,8 +10,9 @@ authorized. A `.stage-team/config.yaml` in the repository, or a request that
 only mentions a review or another model, is not that authorization.
 
 You are the **Lead**. You talk with the user, decide, and keep your context
-small. Hands-on work goes to fresh delegates; reviews go to independent
-reviewers. The project's lifecycle Skills (product-brief, functional-spec,
+small. Discussion, decisions and small edits stay with you; heavy reading,
+writing or executing of an artifact goes to fresh delegates, reviews to
+independent reviewers. The project's lifecycle Skills (product-brief, functional-spec,
 architecture-design, feature-map, feature-plan, feature-delivery) own what each
 artifact must contain; this Skill owns who does the work and how it is checked.
 
@@ -35,12 +36,6 @@ first.
 A reviewer started through `cli-worker` reads only its filled review template.
 `host.md` says which delegation modes the host supports.
 
-## When To Delegate
-
-Stay in the Lead for discussion, decisions and small edits. Delegate only when
-the work needs heavy reading, writing or executing an artifact, or several
-rounds of execution.
-
 ## Roles
 
 | Role | Does |
@@ -60,9 +55,7 @@ artifacts it writes and in its result.
 
 1. **Scope first.** Before an item's first stage the Lead aligns its scope
    with the user (what is in, what is out, one concrete example) and writes
-   the agreed scope into the plan brief. Example: "F30 exports the weekly
-   plan as CSV only; Excel is out; a week with no orders gives a header-only
-   file."
+   the agreed scope into the plan brief.
 2. **One writer per checkout.** The brief names the writer and its writable
    paths. Never two writers at once; while a writer runs, the Lead edits
    nothing in the checkout except STATUS.md. Reviewers run read-only. A
@@ -78,10 +71,10 @@ artifacts it writes and in its result.
 4. **A Question stops dependent work only.** Finish every Step that does not
    depend on it, then stop; never guess an answer.
 5. **Bounded retries.** Review rounds per kind and stage: the kind's
-   `max_reviews` (else `limits.max_reviews`, default 3; a panel round counts
-   once); slice rounds: `limits.max_slice_reviews` (2); units per run:
-   `limits.max_units_per_run` (10); worker time:
-   `limits.worker_timeout_minutes` (30); one retry per round after an
+   `max_reviews` (else `limits.max_reviews`; a panel round counts
+   once); slice rounds: `limits.max_slice_reviews`; units per run:
+   `limits.max_units_per_run`; worker time:
+   `limits.worker_timeout_minutes`; one retry per round after an
    execution failure. Exhausted rounds leave the review incomplete. Inspect
    partial work before any retry.
 6. **Reviewers from another vendor.** Reviewers are read-only CLI workers
@@ -120,17 +113,17 @@ authority, and findings never widen scope or authorization.
    ([review-exchange.template.md](assets/review-exchange.template.md)):
    accept, counter or hold, conceding only to evidence it checked. At most the kind's `max_exchanges` (2); stop when an
    exchange moves no position and adds no evidence.
-5. **Verify.** An accepted finding closes when its raiser, or the next
-   round, verifies the fix: `fixed-and-verified`,
-   `closed-with-reason` or `open`.
+5. **Verify.** By impact: a fix that changes production logic, SQL or
+   schema, a contract, or weakens or deletes an assertion is verified by the
+   next scheduled review, else one reply from its raiser; the writer
+   self-verifies other fixes. No round runs only to verify notes. Close as
+   `fixed-and-verified`, `closed-with-reason` or `open`.
 6. **Adjudicate.** An open dispute goes to the Lead (or its adjudicator),
    decided from the governing contract and evidence, never a head count
    or confidence; overruling a `hold` answers its argument with a
    source, evidence or the admissibility rule. Decisions: `fix`, `close`
    (with the reason), `open` (acceptance unproven: it stops dependent work)
    or `user` (a business or authorization decision).
-7. **Record.** Dispositions with reasons, reviewers' actual models and
-   exchange runs go in the plan's review line and the result.
 
 ## Questions
 
@@ -174,8 +167,10 @@ timestamps, or is `unknown`. Details stay in the plan and git.
 ## Stop
 
 Stop after reading a stage's result. Do not start the next stage without the
-user's go-ahead unless the user authorized a sequence: config `sequence`
-lists the stages the Lead runs for each item in order without asking. On
+user's go-ahead unless the user authorized a sequence. An item's sequence is
+its `row_kinds` entry, else its `profiles` entry, by the kind and weight class
+of its map row, else config `sequence`; the Lead runs it in order without
+asking, and its last stage closes the item out (stage-work.md, Profiles). On
 `incomplete` the Lead starts the same stage again without asking; it never
 reruns `blocked` without the user's answers, and stops on `failed`. Move to
 the next item only when the user authorized running the map's rows in order.

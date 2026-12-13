@@ -26,6 +26,20 @@ A request to review an existing Plan checks it against
 [review criteria](references/review-criteria.md) and reports findings
 without rewriting the Plan.
 
+## Weight
+
+Read the Map row's weight class and kind first. A `mechanical` or `cleanup`
+row gets no Plan: its row is the instruction for `feature-delivery`, so report
+that and stop. A `design` row's Plan has no code Steps or product suites. A
+`light` Plan aims at 500 words: the change and exclusions; every affected
+producer and consumer; open decisions, each with an example; the smallest
+proof as cases and a focused filter; and one results line. Never skip the
+impact analysis or the open questions. Confirm the class against the
+consumers and tests you find. When planning finds a stronger signal, such as
+an undecided cross-row contract or a hidden consumer that changes the risk,
+escalate the class in the Map row with the reason; never downgrade it
+silently.
+
 ## Output
 
 Create or update `docs/features/<feature-id>-<slug>.md` from
@@ -41,16 +55,16 @@ Word budgets, counted over the Plan and any linked detail folder together:
 | Document or part | Budget |
 |---|---|
 | Feature or Change Plan | 2,500 words |
+| Light Plan | 1,000 words |
 | Validation Plan | 2,000 words |
 | Current position | 100 words |
 | `## Implementation` / `## Validation` / `## Decisions` | 800 / 600 / 400 words |
 
-Stay concise: link upstream content instead of repeating it, delete empty
-template sections, describe behavior rather than speculative class or file
-inventories, and keep each result to one short table cell. Over budget, first
-remove repetition, speculation, history narratives and logs; if the Plan still
-does not fit, it probably holds several outcomes, so request a Map split as in
-Workflow step 2. Do not compress into shorthand: write full sentences, cite
+Link upstream content instead of repeating it, delete empty template
+sections, describe behavior rather than class or file inventories, and keep
+each result to one short table cell. Over budget, first remove repetition,
+speculation, history and logs; a Plan that still does not fit probably holds
+several outcomes, so request a Map split as in Workflow step 2. Do not compress into shorthand: write full sentences, cite
 requirement IDs in full, and keep slash lists to two items. When a Plan genuinely needs
 more, state why in `<!-- budget: <words>; reason: <why> -->` at its top; the
 reviewer judges the reason. Extract a substantial segment's detail into a
@@ -85,11 +99,9 @@ Map's actual path; a child map is under `docs/feature-maps/`, not
 `docs/feature-map.md`. When the map row cites `FS-*` requirements, list those
 IDs on the Sources line and express only this Feature's observable contribution
 in the Outcome; never copy or edit the Functional Specification from a Plan.
-When a related Storyboard exists, either `docs/storyboards/<feature-id>-*.html`
-or an early topic Storyboard that the request names for this Feature, link it and
-reference its stable `S*` state and `T*` transition IDs where relevant; do not
-copy its visual content. A Storyboard is otherwise optional and this Skill does
-not create one. For a UI Feature in a project whose design document defines an
+Link a related Storyboard, `docs/storyboards/<feature-id>-*.html` or a topic
+Storyboard the request names, and reference its `S*` state and `T*`
+transition IDs instead of copying it; this Skill does not create one. For a UI Feature in a project whose design document defines an
 app shell, add one short UI placement line naming the shell regions this Feature
 uses and linking that document instead of restating it.
 
@@ -224,7 +236,10 @@ report the unresolved UI decision only when it prevents a reliable Plan.
 Keep one Plan per independently useful Feature outcome. Long execution alone
 calls for segments in that Plan, not new Features or Plans.
 
-Default to one serial segment. For substantial work, replace the implementation
+Default to one serial segment, for every class. Split only for a new or risky
+mechanism that later Steps build on, a mechanical rename measured apart, or
+context and diff limits, and group repetitions of a reviewed pattern. For
+substantial work, replace the implementation
 list with a compact table: segment ID such as `Step 10`, outcome, owned areas, prerequisites and
 shared contracts, applicable constraints, focused checks, and handoff with the
 remaining integration. Place boundaries where a behavior is verifiable and the
@@ -244,11 +259,11 @@ hold, naming each delegate's task, owned paths and checks; otherwise state
 `serial`. Delivery reassesses and owns launches.
 
 Reserve a final integration segment for the whole Feature's acceptance checks,
-the Testing Strategy's `fast` regression, and the `Feature gate` suites that
-apply to this Feature, such as its UI flows or capacity profile; name them, or
-state that none applies. Earlier segments list only focused and consumer
-checks, so each runs once. Never schedule a `stage` suite; note when the
-Feature contributes to one. Name each segment's focused checks as a
+the Testing Strategy's `fast` regression when production code changes, and the
+`Feature gate` suites whose property this row owns or a dependent row needs
+now; name them, or state that none applies. Other gates and `stage` suites run
+at their checkpoint or development exit; note what the row contributes.
+Earlier segments list only focused and consumer checks, so each runs once. Name each segment's focused checks as a
 runnable command or test filter, such as a test-class or test-file filter,
 rather than "run the tests", so the executor does not fall back to the whole
 suite. A single-segment Plan likewise names its focused checks separately from
@@ -330,7 +345,7 @@ Check the budgets from the repository root when the project has the checker
 powershell -ExecutionPolicy Bypass -File scripts/Test-DocBudget.ps1 -Path <plan>,<detail folder if any> -MaxWords 2500 -Total -Section "Current position=100","Implementation=800","Validation=600","Decisions=400"
 ```
 
-Use `-MaxWords 2000` for a validation Plan.
+Use `-MaxWords 2000` for a validation Plan and `1000` for a light Plan.
 Fix each overrun as described in Output, or report why the override holds.
 
 ## Completion

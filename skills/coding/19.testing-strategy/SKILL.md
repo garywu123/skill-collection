@@ -41,12 +41,18 @@ Include only what applies:
   mocks;
 - test discovery, skip and disable rules, and environment or isolation needs;
 - resource measurement methods;
-- test cadence: what runs while editing and at a segment boundary, and the
-  class of each suite or command: `fast` (cheap enough to rerun after every
-  delivery revision), `Feature gate` (one Feature's expensive evidence, run
-  once when its implementation is complete), or `stage` (promises only the
+- test cadence: focused tests per segment and after each fix, and the class
+  of each suite or command: `fast` (run once per production-code item on its
+  final tree), `Feature gate` (one expensive acceptance property, selected by
+  a filter that must match at least one test), or `stage` (promises only the
   assembled system can show), with the inputs that invalidate passing
   evidence and which changed paths or contracts pull in another layer;
+- weight classes: the project's class table, starting from the `feature-map`
+  Skill's `references/weight-classes.md` defaults, with a calibration line
+  naming real rows per class;
+- a verification and review policy, starting from the template's defaults:
+  rigor reviews per Plan, which fixes are verified independently, the
+  threshold for review notes, and when documentation polish runs;
 - regression triggers; and
 - conditions under which independent testing or review of a change is
   warranted.
@@ -74,20 +80,24 @@ not a pass or fail criterion.
 
 Classify a suite by the promise it verifies and its cost, not by test level:
 a browser test can be the cheapest adequate focused test, and an integration
-suite can be expensive. A Feature's own requirement, including a capacity
-budget at its worst supported workload, belongs in that Feature's gate, so it
-cannot be deferred past `verified`. Stage suites cover cross-Feature journeys
-and capacity of the assembled system; name a concrete trigger, such as named
-Features being verified or a release candidate, and run them through a
-standalone validation Plan. Reuse passing gate or stage evidence while its
-declared inputs remain valid: relevant code paths, tests, fixtures, runner
-configuration, dependencies, requirements, profiles and environment. A small
-edit near capacity or UI code therefore does not rerun those suites.
+suite can be expensive. A gate runs in the row that owns its property,
+including a capacity budget at its worst supported workload, or earlier when a
+dependent row needs the answer now; otherwise at the next map checkpoint.
+Stage suites cover cross-Feature journeys, real-data checks and capacity of
+the assembled system; they run in the checkpoint row that owns them, else at
+development exit. A change invalidates earlier evidence but does not by itself
+force an immediate run: reuse a passing result recorded with its SHA and
+inputs while no declared input changed (code paths, tests, fixtures, runner
+configuration, dependencies, requirements, profiles, environment), including a
+linked row's result after confirming its outcome and revision. At development
+exit run every check once on the final tree, reusing valid evidence from that
+revision. When the whole suite costs less than selecting checks, run it per
+item instead.
 
 Independent-testing conditions describe concrete verification gaps, such as
 algorithm correctness, realistic-scale resource behavior, migration or
-recovery, or cross-component state. Complexity alone is not a condition. This
-Skill neither selects nor launches a tester.
+recovery, or cross-component state; complexity alone is not one. This Skill
+neither selects nor launches a tester.
 
 ## Evidence And Questions
 
