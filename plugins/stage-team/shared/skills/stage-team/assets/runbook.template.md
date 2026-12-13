@@ -17,10 +17,8 @@ follow the stage-team Skill. Project specifics:
   Feature Lead (<when the user authorized running the rows in order | on the
   user's go-ahead>).
 - **Feature Lead** aligns the item's scope with the user, then runs the
-  item's sequence: the config `row_kinds` entry of its map row's kind, else
-  the `profiles` entry of its weight class (a lighter class skips stages and reviews as the stage-team Skill's
-  Profiles says), else config `sequence`: a plan session, delivery sessions,
-  a general review session.
+  item's sequence (stage-team Skill, Stop and Profiles); by default a plan
+  session, delivery sessions and a general review session.
 - **Writer** of each stage commits on `<branch>` with subjects starting with
   the item ID (`<ID>: ...`) and keeps the item's status in its map row.
 
@@ -34,25 +32,25 @@ follow the stage-team Skill. Project specifics:
    Stages and context budget, Delivery schedule).
    After each Step: <build command> and the focused tests of the changed
    code; each Step makes its own document edits. Each slice (normally one
-   or two coherent Steps) ends green with a local commit and a slice review,
-   unless the schedule defers it to a named later review: one correctness
+   or two coherent Steps) ends green with a local commit and, when the
+   profile selects it, a slice review, unless the schedule defers it to a
+   named later review: one correctness
    round on the slice's diff, its findings discussed with the reviewer, its
    fixes applied, checked and committed before the next slice (stage-team
    Skill, Delivery schedule, Slice commits, Slice review, Review
    Discussion).
 3. **Item checks.** On the final tree: <fast suite>, <doc checks> and every
    gate the item owns ([Testing Strategy](<testing strategy path>)).
-4. **Integration review** (delivery session; the last slice review carries
-   it when every Step and the item checks are done). The integration reviewer
+4. **Integration review** (delivery session, unless the profile sets
+   `integration: none`, once every Step and the item checks are done). The integration reviewer
    (`rigor`) reviews the item diff as stage-team Integration review says,
    until no blocking finding is open; the session then reports
    `done-reviewed`, or closes the item when delivery is its last stage.
 5. **General review** (review session, or folded into step 4 as the profile
-   says). As stage-team General Review orders it: the `simplicity` review
-   against the Plan's non-goals and recorded bounds, the accepted `simplify`
-   edits with the affected checks rerun, a correctness round when they touch
-   code, tests or config, and polish only when a review flagged readability.
-   A finding that needs a behavior change goes back to delivery.
+   says). Run stage-team General Review: the `simplicity` review, the
+   accepted `simplify` edits with their checks and any correctness round, and
+   polish only when flagged. A finding that needs a behavior change goes back
+   to delivery.
 6. **Close** (last stage). Record the review results (stage-team Review
    Count), set the row `verified` with the commit, retire the Plan, commit,
    and report.

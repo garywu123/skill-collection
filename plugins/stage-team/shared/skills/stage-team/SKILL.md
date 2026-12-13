@@ -60,10 +60,10 @@ artifacts it writes and in its result.
    nothing in the checkout except STATUS.md. A
    review applies to the revision it read; a later edit to reviewed content
    voids it, except closeout bookkeeping (status row, recorded results,
-   retiring the plan, the report), a meaning-preserving doc-polish edit, or an
-   accepted `simplify` edit or behavior-preserving fix of the general review
-   once its affected checks and, for code, tests or config, its correctness
-   round pass. The report names the reviewed and the
+   retiring the plan, the report), a meaning-preserving doc-polish edit, a review
+   fix verified as Review Discussion step 5 says, or an accepted `simplify`
+   edit once its affected checks and, for code, tests or config, the
+   correctness round pass. The report names the reviewed and the
    closeout SHA.
 3. **Authorization does not grow through delegation.** A delegate never
    widens scope, adds requirements, or changes an authoritative input to pass

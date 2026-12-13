@@ -74,15 +74,14 @@ a budget, record it as an open decision; an observed value is a measurement,
 not a pass or fail criterion.
 
 Classify a suite by the promise it verifies and its cost, not by test
-level: `fast` runs once per production-code item on its final tree; a
+level. `fast` runs once per production-code item on its final tree. A
 `Feature gate` checks one expensive acceptance property through a filter that
-must match at least one test; a `stage` suite checks promises only the
-assembled system can show. A gate runs in the row that owns its property,
+must match at least one test; it runs in the row that owns the property,
 including a capacity budget at its worst supported workload, or earlier when a
-dependent row needs the answer now; otherwise at the next map checkpoint.
-Stage suites cover cross-Feature journeys, real-data checks and capacity of
-the assembled system; they run in the checkpoint row that owns them, else at
-development exit. A change invalidates earlier evidence but does not by itself
+dependent row needs the answer now, else at the next map checkpoint. A
+`stage` suite checks what only the assembled system can show (cross-Feature
+journeys, real-data checks, system capacity) in the checkpoint row that owns
+it, else at development exit. A change invalidates earlier evidence but does not by itself
 force an immediate run: reuse a passing result recorded with its SHA and
 inputs while no declared input changed (code paths, tests, fixtures, runner
 configuration, dependencies, requirements, profiles, environment), including a

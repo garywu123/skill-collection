@@ -17,8 +17,8 @@ simplification.
 - `validation`: one bounded experiment, spike, feasibility or comparison
   question that a decision depends on, rather than a Feature (Standalone
   Validation).
-- `change`: one decided rule or simplification crossing several delivered
-  Map rows (Change Plans).
+- `change`: one Change Map code row above `mechanical`, or one decided rule
+  or simplification crossing several delivered Map rows (Change Plans).
 
 A request to review an existing Plan checks it against
 [review criteria](references/review-criteria.md) and reports findings
@@ -26,20 +26,19 @@ without rewriting the Plan.
 
 ## Weight
 
-Read the Map row's weight class and kind first; for a row without one, choose
-it by the Testing Strategy's class table, else the `feature-map` Skill's
-`references/weight-classes.md`, and plan by it; record it in the Map row only
-when authorized to edit the map, otherwise report it. A `mechanical` or `cleanup` row gets no Plan: its
-row is the instruction for `feature-delivery`, so report that and stop. A
-`design` row belongs to the Skill that owns its design document. A
-`light` Plan aims at 500 words: the change and exclusions; every affected
+Read the Map row's weight class and kind first. For a row without them,
+choose them by the Testing Strategy's class table, else the `feature-map`
+Skill's `references/weight-classes.md`; record them in the Map row only when
+authorized to edit the map, otherwise report them. A `mechanical` or
+`cleanup` row gets no Plan (its row instructs `feature-delivery`), and a
+`design` row belongs to the Skill that owns its design document: report that
+and stop. A `light` Plan aims at 500 words and never skips the impact
+analysis or open questions: the change and exclusions; every affected
 producer and consumer; open decisions, each with an example; the smallest
-proof as cases and a focused filter; and one results line. Never skip the
-impact analysis or the open questions. Confirm the class against the
-consumers and tests you find. When planning finds a stronger signal, such as
-an undecided cross-row contract or a hidden consumer that changes the risk,
-escalate the class the same way, with the reason; never downgrade it
-silently.
+proof as cases and a focused filter; and one results line. Confirm the class
+against the consumers and tests you find; on a stronger signal, such as an
+undecided cross-row contract or a hidden consumer, escalate it the same way
+with the reason; never downgrade it silently.
 
 ## Output
 
@@ -259,22 +258,25 @@ runnable command or test filter, never "run the tests", so the executor does
 not fall back to the whole suite; a single-segment Plan names them apart from
 the final regression run. Reconcile Plan commands, Testing Strategy triggers and
 any orchestrator-configured checks, and name who runs each; an undefined
-`fast` suite does not imply the full suite. Without a test runner, name the
+`fast` suite does not imply the full suite, unless running the whole suite
+costs less than selecting checks. Without a test runner, name the
 smallest runnable check with the platform's existing tools, adding no
 framework unless authorized. Multiple worker calls or sessions do not create new Feature
 IDs, reset the original baseline, or replenish the run's review budget.
 
 ## Change Plans
 
-When one decision changes behavior that several delivered Features own, write
-one Plan for the whole change instead of reopening each Feature Plan, so it is
-designed, delivered, reviewed and regression-tested once. Differences from `feature` mode:
+Plan a Change Map code row above `mechanical`, or one decision that changes
+behavior several delivered Features own, as one Change Plan instead of
+reopening each Feature Plan, so the change is designed, delivered, reviewed
+and regression-tested once. Differences from `feature` mode:
 
-- Sources name the decision's owner, such as a specification or design
-  section or a review finding, and every affected Map row.
-- `## Implementation` holds one table of the change points: entry point or
-  symbol, owning Map row, the change, and its owner tests. Enforce the rule
-  once, as Risks And Questions describes.
+- Sources name the Change Map row or the decision's owner (a specification
+  or design section or a review finding) and every affected Map row.
+- For one rule crossing Features, `## Implementation` holds one table of the
+  change points: entry point or symbol, owning Map row, the change, and its
+  owner tests. Enforce the rule once, as Risks And Questions describes. A
+  Change Map row with its own outcome uses ordinary segments.
 - Happy and failure paths test the rule once in its owner tests, at the limit
   and just beyond it; other entries need one row each proving they route to
   that rule, not a copy of its boundary cases.
@@ -284,8 +286,8 @@ designed, delivered, reviewed and regression-tested once. Differences from `feat
 - The decision or review document that requested the change links this Plan
   while it exists and the verifying revision after it is retired.
 
-When the change needs a Map row of its own, such as
-new observable behavior, stop and request it as in Workflow step 2.
+Without a Change Map row, when the change needs a Map row of its own, such
+as new observable behavior, stop and request it as in Workflow step 2.
 
 ## Standalone Validation
 

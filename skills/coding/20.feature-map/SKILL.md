@@ -86,29 +86,29 @@ Use a Change Map when one decided redesign, migration or cross-cutting
 refactor of delivered Features, or one bounded release batch of decided
 maintenance changes, needs several ordered rows; one change set is a
 `feature-plan` Change Plan instead. Write `docs/change-map-<topic>.md` from
-the template and link the decision source in its header. A separately verifiable
-internal artifact, such as a schema or an upgrade script, may be a row. IDs use a short topic prefix spaced by ten, such as
-`DB10`. Its decision source stands in for the Product Brief, and other
-lifecycle documents are read only where they exist. Each code row above
-`mechanical` is planned as a Change Plan; the rest of this Skill applies
-unchanged.
+the template, linking in its header the decision source, which stands in for
+the Product Brief; read other lifecycle documents only where they exist. A
+separately verifiable internal artifact, such as a schema or an upgrade
+script, may be a row. IDs use a short topic prefix spaced by ten, such as
+`DB10`. Code rows above `mechanical` get Change Plans; the rest of this Skill
+applies unchanged.
 
 ### Weight
 
 Each row's `Weight and minimum proof` cell names its class and the smallest
-evidence that verifies it. Select the class from the
-Testing Strategy's class table, else from
-[the default classes](references/weight-classes.md): `mechanical`, `light`,
-`standard` or `heavy`, by failure consequence and independence of proof, not
-size, and with no small-map exemption. A non-code row also names its kind,
-`design` or `cleanup` (documents only; executable cleanup is a code row). The class sets the default Plan, review and suite
+evidence that verifies it. Select the class from the Testing Strategy's class
+table, else [the default classes](references/weight-classes.md)
+(`mechanical`, `light`, `standard` or `heavy`), by failure consequence and
+independence of proof, not size, with no small-map exemption. A non-code row
+also names its kind, `design` or `cleanup` (documents only; executable
+cleanup is a code row). The class sets the default Plan, review and suite
 obligations; record only an exception, with its reason. Slices, commands and
 reviewers stay in the Plan.
 
-A `## Checkpoints` section names each shared expensive check placed before
+A `## Checkpoints` section names each shared expensive check before
 development exit: its owner row, the evidence it requires, and what it
-unlocks (planning of a row, dependent implementation, or the end of a stage).
-Omit it when no evidence is needed before development exit.
+unlocks (planning of a row, dependent implementation, or the end of a
+stage). Omit it when none is needed.
 
 ### Lifecycle
 

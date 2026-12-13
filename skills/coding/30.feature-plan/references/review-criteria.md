@@ -9,7 +9,8 @@ session resuming the work read it.
 - The owning Feature Map row and the `FS-*` IDs it cites.
 - The Product Brief, the applicable Architecture Design sections, the Testing
   Strategy, a related Storyboard, and nearby code and tests.
-- For a Change Plan, the decision's owner and every affected Map row; for a
+- For a Change Plan, its Change Map row or the decision's owner, and every
+  affected Map row; for a
   validation Plan, the request and its named sources.
 
 ## Bounds checks

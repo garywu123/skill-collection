@@ -116,7 +116,8 @@ review). A kind maps each role to an ordered list of configured workers.
   how the Steps fit together and, in full, the commits no
   slice review read and the fixes awaiting verification; without slice
   reviews it is a full review of the whole diff. When delivery is the item's
-  last stage, continue with General Review steps 2 to 5; otherwise return
+  last stage, continue with General Review (from step 2 when the simplicity
+  checks were folded in); otherwise return
   `done-reviewed` without closing the item.
 
 ## General Review
@@ -162,15 +163,16 @@ Values of config `profiles` and `row_kinds` (SKILL.md, Stop):
   independent review only of a deletion whose ownership is uncertain.
 - `general`: `folded` or `separate`.
 
-A non-code row has no plan: its review uses the `planning` kind of config
-`reviews`, whatever its stage names, with its owning Skill's criteria, else
-the sources it documents, and its review line goes in the stage result; a
-`light` cleanup gets one review, a `mechanical` one none.
+A non-code row has no plan and records its review line in the stage
+result. A `design` row uses its stage's review. A `light` cleanup gets one
+review of the kind `stages.feature-plan.review` names for `planning`, against
+its owning Skill's criteria, else the sources it documents; a `mechanical`
+one gets none.
 
 **Closeout** belongs to the last stage: apply the accepted fixes, complete
 any required independent verification, record the results, mark the row
-`verified`, and retire the plan when one exists; a validation Plan keeps its
-plan and conclusion as `feature-delivery` says. A `design` row closes in the
+`verified`, and retire the plan when `feature-delivery` allows it (a
+validation Plan or an unplaced decision keeps it). A `design` row closes in the
 stage of its document's owning Skill after its review and document checks;
 the design documents stay.
 
