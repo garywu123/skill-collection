@@ -22,6 +22,10 @@ simplification.
   several delivered Map rows, such as an input limit enforced at every entry
   or a shared refactor. See Change Plans.
 
+A request to review an existing Plan checks it against
+[review criteria](references/review-criteria.md) and reports findings
+without rewriting the Plan.
+
 ## Output
 
 Create or update `docs/features/<feature-id>-<slug>.md` from

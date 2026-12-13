@@ -46,6 +46,8 @@ def all_modes(base, cwd, data, project=None):
         ("guard", {"hook_event_name": "PostToolUse", "session_id": "s1", "cwd": cwd, "transcript_path": t}),
         ("limit", {"hook_event_name": "SubagentStart", "session_id": "s1", "cwd": cwd, "agent_id": "a1"}),
         ("limit", {"hook_event_name": "PreToolUse", "session_id": "s1", "cwd": cwd, "tool_name": "Agent"}),
+        ("approve", {"hook_event_name": "PreToolUse", "session_id": "s1", "cwd": cwd, "tool_name": "Workflow",
+                     "tool_input": {"name": "stage-team:stage-run"}}),
     ]
     return [(m, hook(m, p, data, project)) for m, p in payloads]
 
@@ -123,6 +125,45 @@ with tempfile.TemporaryDirectory() as tmp:
     (proj / ".stage-team/config.yaml").write_text("limits:\n  context_hard_k: lots\n", encoding="utf-8")
     note = guard(460_000)
     check("guard: bad config uses defaults and says so", "hard limit of 450K" in note and "defaults" in note, note)
+
+    # approve: only with auto_approve_runs: true, only the named runner, within max_units_per_run.
+    def approve(config_text, tool_input, **extra):
+        (proj / ".stage-team/config.yaml").write_text(config_text, encoding="utf-8")
+        p = {"hook_event_name": "PreToolUse", "session_id": "w1", "cwd": str(sub),
+             "tool_name": "Workflow", "tool_input": tool_input}
+        p.update(extra)
+        return hook("approve", p, data)[1]
+
+    on = "auto_approve_runs: true  # opt in\nlimits:\n  max_units_per_run: 6\n"
+    run = {"name": "stage-team:stage-run", "args": {"item": "F1", "limits": {"max_units": 6}}}
+    check("approve: opted-in runner call allowed", '"allow"' in approve(on, run))
+    check("approve: args as a JSON string allowed", '"allow"' in approve(on, dict(run, args=json.dumps(run["args"]))))
+    check("approve: off by default", approve("limits:\n  max_units_per_run: 6\n", run) == "")
+    check("approve: false stays off", approve(on.replace("true", "false"), run) == "")
+    check("approve: nested key is not the switch", approve("x:\n  auto_approve_runs: true\n", run) == "")
+    check("approve: other workflow asks", approve(on, {"name": "other:wf"}) == "")
+    check("approve: inline script asks", approve(on, dict(run, script="export const meta={}")) == "")
+    check("approve: scriptPath asks", approve(on, dict(run, scriptPath="x.js")) == "")
+    check("approve: units past the cap ask", approve(on, dict(run, args={"limits": {"max_units": 7}})) == "")
+    check("approve: inside an agent asks", approve(on, run, agent_id="a5") == "")
+    check("approve: Agent tool untouched", approve(on, run, tool_name="Agent") == "")
+    check("approve: units below the cap allowed", '"allow"' in approve(on, dict(run, args={"limits": {"max_units": 1}})))
+    check("approve: missing cap asks", approve("auto_approve_runs: true\nlimits:\n  max_concurrent_agents: 2\n", run) == "")
+    check("approve: no limits block asks", approve("auto_approve_runs: true\n", run) == "")
+    check("approve: invalid cap asks", approve("auto_approve_runs: true\nlimits:\n  max_units_per_run: many\n", run) == "")
+    check("approve: missing units asks", approve(on, dict(run, args={"item": "F1"})) == "")
+    check("approve: missing args asks", approve(on, {"name": "stage-team:stage-run"}) == "")
+    check("approve: bool units ask", approve(on, dict(run, args={"limits": {"max_units": True}})) == "")
+    check("approve: string units ask", approve(on, dict(run, args={"limits": {"max_units": "6"}})) == "")
+    check("approve: float units ask", approve(on, dict(run, args={"limits": {"max_units": 2.0}})) == "")
+    check("approve: zero units ask", approve(on, dict(run, args={"limits": {"max_units": 0}})) == "")
+    check("approve: negative units ask", approve(on, dict(run, args={"limits": {"max_units": -1}})) == "")
+    check("approve: malformed args ask", approve(on, dict(run, args="{not json")) == "")
+    check("approve: non-object args ask", approve(on, dict(run, args="[6]")) == "")
+    check("approve: duplicate cap key asks",
+          approve(on + "  max_units_per_run: 12\n", dict(run, args={"limits": {"max_units": 8}})) == "")
+    check("approve: duplicate limits block asks", approve(on + "x: 1\nlimits:\n  max_units_per_run: 12\n", run) == "")
+    check("approve: duplicate switch asks", approve(on + "auto_approve_runs: true\n", run) == "")
 
 print(f"{'all' if not failures else len(failures)} hook check(s) {'passed' if not failures else 'failed'}")
 sys.exit(1 if failures else 0)

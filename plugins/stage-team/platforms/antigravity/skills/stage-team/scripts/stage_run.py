@@ -15,7 +15,7 @@ import json
 A = args or {}  # noqa: F821 (run_workflow global)
 SKILL = A.get("skill") or "stage-team"
 SKILL_PATH = A.get("skill_path") or ""
-MAX_UNITS = int((A.get("limits") or {}).get("max_units") or 6)
+MAX_UNITS = int((A.get("limits") or {}).get("max_units") or 10)
 ITEM = A.get("item")
 STAGE = A.get("stage")
 BRIEF = A.get("brief")
@@ -37,7 +37,7 @@ UNIT = {
         "checks": dict(STR_LIST, description="check run and its result"),
         "findings": dict(STR_LIST, description="each review finding with its disposition"),
         "fixes_awaiting": dict(STR_LIST, description="fixes recorded as awaiting verification by a later review"),
-        "reviews": {"type": "string", "description": "completed reviews per lens, slice rounds apart"},
+        "reviews": {"type": "string", "description": "completed rounds per review kind, slice rounds apart, with per reviewer role: actual model, exchanges used and token usage"},
         "steps_done": STR_LIST,
         "step_sizes": {"type": "string", "description": "plan stage: rough S/M/L per Step"},
         "decisions": STR_LIST,

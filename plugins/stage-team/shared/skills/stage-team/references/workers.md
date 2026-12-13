@@ -12,15 +12,26 @@ Skill knows nothing of stages; this file adds:
   says.
 - **Names.** Run names are unique on the machine and start with config
   `run_prefix` (init writes the checkout folder name):
-  `<run_prefix>-<item>-<stage>-review-<n>`, a slice round
-  `<run_prefix>-<item>-<stage>-slice-<first Step>-<round>`, a discussion reply
-  `<review run>-reply-<n>`. `Start-Worker.ps1` refuses a name whose record
-  names another folder; never reuse another checkout's name.
-- **Prompt.** From the lens's review template, whose ending line the default
-  `-RequirePattern` accepts.
-- **`done`** of an initial review or of an implemented-fix verification
-  counts as a review; a discussion reply counts only toward its round's
-  exchanges. **`invalid`** is a malformed result: no silent retry; report it
+  `<run_prefix>-<item>-<stage>-<subject>-<role>-s<session>-<n>`. `<subject>`
+  is `doc` (document or plan), `slice<first Step>`, `integration`, `general`
+  or `correctness`; `<session>` counts reviewer sessions on that subject
+  (stage-work.md, Reviews, Sessions); `<n>` counts runs in the session: `1`
+  the first review, then each exchange, verification or later round, every
+  one started with `-ResumeFrom` the session's previous run. Example:
+  `shop-F30-feature-plan-doc-bounds-s1-3`. `Start-Worker.ps1` refuses a name
+  whose record names another folder; never reuse another checkout's name.
+- **Prompt.** Built as stage-work.md, Reviews says, from
+  [review.template.md](../assets/review.template.md) or
+  [review-exchange.template.md](../assets/review-exchange.template.md),
+  whose ending line the default `-RequirePattern` accepts. A worker reads
+  only its prompt and the project files it names, so copy role checks and
+  artifact criteria into the prompt instead of pointing at Skill folders.
+- **Panel.** Start every reviewer of a panel round, then wait for each (the
+  way `host.md` says); their runs share nothing but the revision.
+- **`done`** of a first review or of a required re-review round (a resumed
+  verification run the plan calls a round, such as a slice re-review) counts
+  as a review; an exchange counts toward its round's `max_exchanges`; a plain
+  verification reply counts toward neither (stage-work.md, Review Count). **`invalid`** is a malformed result: no silent retry; report it
   with the log path.
 - **Execution failures** (`failed`, `stalled`, `overdue`): each review round
   has at most one retry, whatever failed. Write the retry in the plan's

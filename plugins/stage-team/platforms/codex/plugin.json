@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "stage-team",
+  "version": "0.4.2",
+  "description": "Lead formal development in Codex with fresh stage units, independent reviews, and durable project status.",
+  "author": { "name": "skill-collection" },
+  "extensions": {
+    "com.openai": {
+      "interface": { "displayName": "Stage Team", "category": "Developer Tools" },
+      "hooks": "./hooks/hooks.json"
+    }
+  }
+}

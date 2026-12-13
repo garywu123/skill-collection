@@ -37,7 +37,8 @@ or revise the brief here.
   When the project has a persona file (rules in the `product-brief` Skill's
   `references/persona.md`), also run its persona pass on the quality
   requirements (`FS-QLT`) and report those
-  questions apart from the findings.
+  questions apart from the findings. Use
+  [review criteria](references/review-criteria.md) as the checklist.
 
 ## Evidence
 

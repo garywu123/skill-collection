@@ -69,9 +69,13 @@ The runner reads no file, so the Lead passes config values:
 - `writer`, `judge`, `polish`: from `models.<host>` in the config; `host.md`
   says which extra keys the host accepts. `polish` is `null` when the stage
   has no `doc_polish`.
-- `limits.max_units`: config `limits.max_units_per_run`.
+- `limits.max_units`: min(the units this stage is expected to take + 1,
+  config `limits.max_units_per_run`). For delivery the expected units are the
+  remaining planned slices plus integration; for plan and review, the units
+  that stage is expected to take.
 - `preflight: true` on the first run in a project or after a host or config
-  change; with no `stage` the run is the preflight alone.
+  change; with no `stage` the run is the preflight alone. Show the user the
+  resolved reviewers from its result once, and again whenever they change.
 
 ## Result
 
@@ -137,5 +141,11 @@ Run each check, record what was observed, change no project file.
 3. Write the file `.stage-team/work/preflight.txt` (scratch; leave it).
 4. Run `git status --short` and one PowerShell script (for example
    `Get-WorkerStatus.ps1`); record any prompt or refusal.
+5. Resolve the reviewers of every review kind the configured stages name,
+   a `structural` kind included, for
+   the writer models of this host (stage-work.md, Reviews), and record one
+   observed line per kind and role: model, effort, vendor, and the kind's
+   `max_exchanges`.
 
-`ok` is false when check 2, 3 or 4 fails.
+`ok` is false when check 2, 3, 4 or 5 fails (a kind with no reviewer that
+Gate 6 allows).

@@ -21,11 +21,11 @@ tutorials that walk through one real, end-to-end example per collection —
 they link back to the collection `README.md` rather than duplicating it.
 
 For a one-off consult or review by another model, see
-[`cli-worker`](skills/coding/cli-worker/SKILL.md); for formal multi-stage
-development with independent reviews, see
-[`stage-team`](skills/coding/stage-team/SKILL.md). To let another host's agent
-(Google Antigravity today) lead that workflow, build and install the
-[stage-team plugin](plugins/stage-team/README.md).
+[`cli-worker`](plugins/stage-team/shared/skills/cli-worker/SKILL.md); for
+formal multi-stage development with independent reviews, see
+[`stage-team`](plugins/stage-team/shared/skills/stage-team/SKILL.md). Both
+ship only in the [stage-team plugin](plugins/stage-team/README.md)
+for Claude Code, local Codex, and project-scoped Google Antigravity.
 
 Reusable development tools are listed under [`tools/`](tools/README.md), including the [SQLFluff formatting package](tools/sqlfluff/README.md).
 
@@ -72,8 +72,9 @@ powershell -ExecutionPolicy Bypass -File scripts/deploy-skill/Deploy-Skills.ps1 
 powershell -ExecutionPolicy Bypass -File scripts/deploy-plugin/Deploy-Plugins.ps1 -ListOnly
 ```
 
-Drop `-ListOnly` once the preview looks right. On Claude Code, `stage-team`
-and `cli-worker` come from the `stage-team` plugin, not from `~/.claude/skills`.
+Drop `-ListOnly` once the preview looks right. For `stage-team` and
+`cli-worker`, follow the host-specific installation in the
+[Stage Team plugin guide](plugins/stage-team/README.md).
 
 ## Adding or changing a Skill
 

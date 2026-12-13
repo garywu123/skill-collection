@@ -2,5 +2,5 @@
   "name": "stage-team",
   "displayName": "Stage Team",
   "description": "Lead formal development: each Feature through plan, delivery and general review in fresh units, with Codex reviewers through cli-worker and status in STATUS.md.",
-  "version": "0.1.0"
+  "version": "0.4.2"
 }

@@ -26,7 +26,8 @@ Infer the intent from the request once the Skill has been invoked.
   When the project has a persona file (rules in the `product-brief` Skill's
   `references/persona.md`), also run its persona pass, limited to
   consequences the persona feels: failure, upgrade, data loss and report those
-  questions apart from the findings.
+  questions apart from the findings. Use
+  [review criteria](references/review-criteria.md) as the checklist.
 
 ## Output
 

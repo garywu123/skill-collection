@@ -1,7 +1,7 @@
 {
   "name": "stage-team",
   "displayName": "Stage Team",
-  "version": "0.1.0",
+  "version": "0.4.2",
   "author": { "name": "skill-collection" },
   "description": "Lead formal development: each Feature through plan, delivery and general review in fresh units, with Codex reviewers through cli-worker and status in STATUS.md.",
   "engines": { "claude-code": ">=2.1.323" }

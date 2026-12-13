@@ -40,20 +40,21 @@ follow the stage-team Skill. Project specifics:
 3. **Item checks.** On the final tree: <fast suite>, <doc checks> and every
    gate the item owns ([Testing Strategy](<testing strategy path>)).
 4. **Integration review** (delivery session; the last slice review carries
-   it when every Step and the item checks are done). The correctness lens
-   reviews the whole item diff from the base SHA, focused on how the
+   it when every Step and the item checks are done). The integration reviewer
+   (`rigor`) reviews the whole item diff from the base SHA, focused on how the
    slice-reviewed Steps fit together, the commits no slice review read and
    the fixes awaiting verification, until no blocking finding is open;
    the session then reports `done-reviewed` without closing the item.
-5. **General review** (review session). In order: the complexity lens on
-   the whole item diff (code, design, complexity, over-engineering, document
-   readability); the `simplify` findings the session accepts, with the
+5. **General review** (review session). In order: the `simplicity` reviewer
+   on the whole item diff against the Plan's non-goals and recorded bounds
+   (code, design, complexity, over-engineering, document readability); the `simplify` findings the session accepts, with the
    affected checks rerun; when those edits touch code, tests or config, a
-   correctness round on them; last, a wording-only polish of the documents
+   correctness round on them; last, only when a review flagged readability or
+   a user-facing document changed materially, a wording-only polish of the documents
    the item changed, by a fresh delegate with the polish model, with the document checks rerun.
    A finding that needs a behavior change goes back to a delivery session.
 6. **Close** (review session). Record in the Plan the models and efforts that
-   ran, the review counts, each finding's disposition and the reviewed SHAs.
+   ran, the review counts and reviewer usage, each finding's disposition and the reviewed SHAs.
    Set the row `verified` with the commit, retire the Plan, commit, and
    report.
 

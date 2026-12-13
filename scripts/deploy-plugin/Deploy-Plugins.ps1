@@ -9,14 +9,19 @@
     a Skill directory. deploy-plugins.json beside this script lists each plugin
     and its `targets`:
 
-      claude   Build plugins/<name>/dist/claude/ with Build-Plugin.ps1, add
-               that folder as a local marketplace in user scope when it is not
-               known, and install the plugin in user scope when it is not
-               installed. The marketplace is read in place, so a later build
-               reaches Claude Code after a restart or /reload-plugins.
+      claude   Build plugins/<name>/dist/claude/ with Build-Plugin.ps1, then
+               copy it as a release snapshot to
+               ~/.claude/plugin-releases/<marketplace>/ (the previous release
+               moves to <marketplace>.previous/). The user-scope local
+               marketplace points at that snapshot, never at dist/: Claude
+               Code reads a local marketplace in place, so only a deployment
+               reaches sessions (after a restart or /reload-plugins), not a
+               rebuild. A marketplace still pointing at dist/ is moved to the
+               snapshot; the plugin is installed in user scope when missing,
+               else updated so the host records the new version.
 
-    Other hosts are not supported yet: Codex has no build, and Antigravity
-    plugins are installed per project (plugins/stage-team/README.md).
+    Codex uses the local marketplace commands and Antigravity is installed
+    per project (plugins/stage-team/README.md).
     Build-Plugin.ps1 builds only stage-team today.
 
 .PARAMETER ConfigPath
@@ -62,31 +67,60 @@ foreach ($plugin in @($config.plugins)) {
             (Get-Content -LiteralPath (Join-Path $repoRoot "plugins\$name\marketplace\claude\.claude-plugin\marketplace.json") -Raw -Encoding UTF8 | ConvertFrom-Json).name
         }
         $id = "$name@$marketName"
+        $releaseRoot = Join-Path $env:USERPROFILE '.claude\plugin-releases'
+        $releaseDir = Join-Path $releaseRoot $marketName
+        $previousDir = "$releaseDir.previous"
 
         # Windows PowerShell passes a parsed JSON array as one object; a variable enumerates it.
         $markets = Invoke-Claude @('plugin', 'marketplace', 'list', '--json') | ConvertFrom-Json
         $market = $markets | Where-Object { $_.name -eq $marketName } | Select-Object -First 1
-        if ($market -and $market.PSObject.Properties['path'] -and
-            [IO.Path]::GetFullPath($market.path).TrimEnd('\') -ne [IO.Path]::GetFullPath($marketDir).TrimEnd('\')) {
-            throw "Marketplace '$marketName' already points to $($market.path), not $marketDir. Remove it first: claude plugin marketplace remove $marketName"
+        $marketPath = if ($market -and $market.PSObject.Properties['path']) { [IO.Path]::GetFullPath($market.path).TrimEnd('\') } else { $null }
+        $moveMarket = $marketPath -and $marketPath -eq [IO.Path]::GetFullPath($marketDir).TrimEnd('\')
+        if ($marketPath -and -not $moveMarket -and $marketPath -ne [IO.Path]::GetFullPath($releaseDir).TrimEnd('\')) {
+            throw "Marketplace '$marketName' points to $($market.path), not $releaseDir. Remove it first: claude plugin marketplace remove $marketName"
         }
         $plugins = Invoke-Claude @('plugin', 'list', '--json') | ConvertFrom-Json
         $installed = $plugins | Where-Object { $_.id -eq $id -and $_.scope -eq 'user' } | Select-Object -First 1
 
         if ($ListOnly) {
-            Write-Host "    marketplace $marketName : $(if ($market) { 'known' } else { 'will be added (user scope)' })"
-            Write-Host "    plugin $id : $(if ($installed) { "installed, enabled=$($installed.enabled)" } else { 'will be installed (user scope)' })"
+            Write-Host "    snapshot : $releaseDir ($(if (Test-Path $releaseDir) { 'replaced; the current one moves to .previous' } else { 'created' }))"
+            Write-Host "    marketplace $marketName : $(if ($moveMarket) { "moves from $marketPath to the snapshot (remove, add, reinstall)" } elseif ($market) { 'known, points to the snapshot' } else { 'will be added (user scope)' })"
+            Write-Host "    plugin $id : $(if ($installed -and -not $moveMarket) { "installed, enabled=$($installed.enabled); will be updated" } else { 'will be installed (user scope)' })"
             continue
         }
 
         & powershell -NoProfile -ExecutionPolicy Bypass -File $buildScript -Platform claude
         if ($LASTEXITCODE) { throw "Build-Plugin.ps1 -Platform claude failed." }
-        if (-not $market) {
-            Invoke-Claude @('plugin', 'marketplace', 'add', '--scope', 'user', $marketDir) | Out-Null
-            Write-Host "    + marketplace $marketName (user scope)" -ForegroundColor Green
+
+        # Snapshot: copy beside the release, then swap, so a failed copy leaves the current release intact.
+        $newDir = "$releaseDir.new"
+        if (Test-Path $newDir) { Remove-Item -LiteralPath $newDir -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null
+        Copy-Item -LiteralPath $marketDir -Destination $newDir -Recurse
+        if (Test-Path $releaseDir) {
+            if (Test-Path $previousDir) { Remove-Item -LiteralPath $previousDir -Recurse -Force }
+            Rename-Item -LiteralPath $releaseDir -NewName (Split-Path -Leaf $previousDir)
         }
+        Rename-Item -LiteralPath $newDir -NewName (Split-Path -Leaf $releaseDir)
+        Write-Host "    + snapshot $releaseDir" -ForegroundColor Green
+
+        if ($moveMarket) {
+            Invoke-Claude @('plugin', 'marketplace', 'remove', $marketName) | Out-Null
+            Write-Host "    - marketplace $marketName at $marketPath"
+            $market = $null
+            $installed = $null
+        }
+        if (-not $market) {
+            Invoke-Claude @('plugin', 'marketplace', 'add', '--scope', 'user', $releaseDir) | Out-Null
+            Write-Host "    + marketplace $marketName -> $releaseDir (user scope)" -ForegroundColor Green
+        } else {
+            Invoke-Claude @('plugin', 'marketplace', 'update', $marketName) | Out-Null
+        }
+        $plugins = Invoke-Claude @('plugin', 'list', '--json') | ConvertFrom-Json
+        $installed = $plugins | Where-Object { $_.id -eq $id -and $_.scope -eq 'user' } | Select-Object -First 1
         if ($installed) {
-            Write-Host "    = $id already installed; the rebuilt folder is read in place (restart sessions or /reload-plugins)"
+            Invoke-Claude @('plugin', 'update', '--scope', 'user', $id) | Out-Null
+            Write-Host "    = $id updated (restart sessions or /reload-plugins)"
         } else {
             Invoke-Claude @('plugin', 'install', '--scope', 'user', $id) | Out-Null
             Write-Host "    + $id (user scope)" -ForegroundColor Green

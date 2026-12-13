@@ -3,11 +3,11 @@
 Assembles the stage-team plugin for one host into plugins/stage-team/dist/<platform>/stage-team/.
 
 .DESCRIPTION
-Copies, in order: plugins/stage-team/shared/, skills/coding/cli-worker/ to
-skills/cli-worker/, then plugins/stage-team/platforms/<platform>/ as an
-overlay. A file that exists in two sources is an error, so every file has one
+Copies, in order: plugins/stage-team/shared/ (the stage-team and cli-worker
+skills), then plugins/stage-team/platforms/<platform>/ as an overlay. A file that exists in two sources is an error, so every file has one
 source. When plugins/stage-team/marketplace/<platform>/ exists, it is copied to
 dist/<platform>/, so that folder is a local marketplace for the built plugin.
+Codex also packages the Claude stage runner with its own agent transport.
 Deletes only its own dist/<platform>/ before writing. Python caches are
 skipped. -Platform all builds every folder under platforms/.
 
@@ -45,8 +45,15 @@ foreach ($name in $names) {
     $out = Join-Path $distPlatform 'stage-team'
     $seen = @{}
     Copy-Source (Join-Path $plugin 'shared') $out $seen 'shared'
-    Copy-Source (Join-Path $repo 'skills\coding\cli-worker') (Join-Path $out 'skills\cli-worker') $seen 'cli-worker'
     Copy-Source $source $out $seen "platforms/$name"
+    if ($name -eq 'codex') {
+        # Codex supplies the transport. Keep the stage state machine identical to Claude's.
+        $runner = Join-Path $plugin 'platforms\claude\workflows\stage-run.js'
+        $runnerPath = 'skills\stage-team\scripts\stage-run.js'
+        if ($seen.ContainsKey($runnerPath)) { throw "$runnerPath already has a source." }
+        Copy-Item -LiteralPath $runner -Destination (Join-Path $out $runnerPath)
+        $seen[$runnerPath] = 'platforms/claude'
+    }
     $market = Join-Path $plugin "marketplace\$name"
     if (Test-Path $market -PathType Container) { Copy-Source $market $distPlatform @{} "marketplace/$name" }
     "built $name -> $out ($($seen.Count) files)"

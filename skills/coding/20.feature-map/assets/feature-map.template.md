@@ -19,6 +19,13 @@ Use `planned`, `in_progress`, `blocked`, or `verified`. Use `blocked` only when
 a named, concrete condition prevents progress; otherwise active work is
 `in_progress`.
 
+## Stage Exclusions
+
+- <What this stage deliberately leaves out, and the manual fallback meanwhile,
+  with source; for example "Imported files are checked by hand against the
+  source in this stage; automatic reconciliation is out. Source: Product Brief
+  MVP Boundary." Delete this section when none.>
+
 ## Later
 
 - <Useful idea deliberately outside the MVP. Delete this section when empty.>

@@ -78,10 +78,11 @@ foreach ($root in $builds) {
     }
 }
 
-"== shared names no host mechanism"
+"== shared playbook names no host mechanism"
 $hostTerms = 'Agent tool', 'Workflow tool', 'Claude Desktop', 'start_session', 'CLAUDE_', 'run_workflow',
     'invoke_subagent', 'resumeFromRunId', 'Antigravity', 'Orchestrator', 'ultracode', 'SendMessage'
-foreach ($f in Get-ChildItem (Join-Path $plugin 'shared') -Recurse -File) {
+# cli-worker names its providers (Antigravity among them); only the playbook must stay host-neutral.
+foreach ($f in Get-ChildItem (Join-Path $plugin 'shared\skills\stage-team') -Recurse -File) {
     $text = [IO.File]::ReadAllText($f.FullName)
     foreach ($t in $hostTerms) { if ($text.Contains($t)) { Fail "shared/$($f.Name) names '$t'" } }
 }
@@ -90,7 +91,7 @@ foreach ($f in Get-ChildItem (Join-Path $plugin 'shared') -Recurse -File) {
 & python (Join-Path $PSScriptRoot 'run_py_cases.py')
 if ($LASTEXITCODE) { Fail 'runner cases' }
 if (Get-Command node -ErrorAction SilentlyContinue) {
-    "== Claude runner cases"
+    "== Claude and built Codex runner cases"
     & node (Join-Path $PSScriptRoot 'run_js_cases.mjs')
     if ($LASTEXITCODE) { Fail 'Claude runner cases' }
 } else { Fail 'node not found: Claude runner cases not run' }

@@ -39,7 +39,7 @@ A reviewer started through `cli-worker` reads only its filled review template.
 
 Stay in the Lead for discussion, decisions and small edits. Delegate only when
 the work needs heavy reading, writing or executing an artifact, or several
-rounds of execution. Do not open a delegate for every user message.
+rounds of execution.
 
 ## Roles
 
@@ -48,7 +48,7 @@ rounds of execution. Do not open a delegate for every user message.
 | Lead | aligns scope with the user, writes briefs, adjudicates, asks the user, writes STATUS.md and reports |
 | Writer (unit, stage session or role subagent) | owns one bounded part of one stage: plans, implements, tests, commits, settles its reviews; with a stage `executor` other than `self` it drives that CLI worker to write |
 | Adjudicator | read-only; decides a dispute the writer and reviewer could not settle |
-| Reviewer (lens) | fresh and read-only CLI worker (Gate 6): `business` (plays every role in the persona file), `engineering` (technical, tests and corner cases, clarity) or `complexity` (business and code complexity, unneeded code, over-engineering) |
+| Reviewer (role) | read-only CLI worker (Gate 6) in one role of [review-roles.md](assets/review-roles.md): `bounds`, `rigor` or `simplicity`; a planning panel has one `bounds` and one `rigor` |
 | Doc polish | edits wording only, last, in the documents the item changed |
 
 Each role's model comes from the config block of the host the Lead runs on
@@ -77,22 +77,23 @@ artifacts it writes and in its result.
    a check.
 4. **A Question stops dependent work only.** Finish every Step that does not
    depend on it, then stop; never guess an answer.
-5. **Bounded retries.** Reviews are capped per lens and stage
-   (`limits.max_reviews`, default 3; slice rounds by
-   `limits.max_slice_reviews`, default 2), runs by `limits.max_units_per_run`
-   (default 6), workers by `limits.worker_timeout_minutes` (default 30), with
-   at most one retry per review round after an execution failure. Inspect
+5. **Bounded retries.** Review rounds per kind and stage: the kind's
+   `max_reviews` (else `limits.max_reviews`, default 3; a panel round counts
+   once); slice rounds: `limits.max_slice_reviews` (2); units per run:
+   `limits.max_units_per_run` (10); worker time:
+   `limits.worker_timeout_minutes` (30); one retry per round after an
+   execution failure. Exhausted rounds leave the review incomplete. Inspect
    partial work before any retry.
-6. **Reviewers from another vendor.** Every reviewer is a CLI worker
-   (workers.md) whose model's vendor differs from the model that wrote the
-   work: the role's host model for `executor: self`, else the executor's.
-   A stage's `lens_executors` overrides a lens's executor; when no configured
-   executor qualifies, ask the user. A native read-only reviewer only when
-   the user waives this for the stage.
+6. **Reviewers from another vendor.** Reviewers are read-only CLI workers
+   resolved from config `reviews` (stage-work.md, Reviews). A sole
+   reviewer's vendor differs from the writer model's (the role's host model,
+   or the stage executor's); a panel has at least one such reviewer and uses
+   every configured other vendor before a same-vendor one. Else ask the
+   user; a native reviewer needs the user's waiver for the stage.
 7. **Close what you open.** Stop every worker a stage started when it ends,
    fails or is cancelled, and confirm no process of it is left. Unconfirmed
    cleanup stops the stage (`cleanup_pending`) until the Lead's cleanup check.
-8. **Persona output is questions, not requirements.** The business lens
+8. **Persona output is questions, not requirements.** A persona pass
    returns candidate questions and risks; material ones go to the user. The
    persona file follows the `product-brief` Skill's `references/persona.md`.
 9. **Results have a state:** `done-reviewed`, `done-unreviewed` (with who
@@ -100,31 +101,36 @@ artifacts it writes and in its result.
 
 ## Review Discussion
 
-Every review is a discussion between peers. A finding is a proposal, not an
-instruction; neither side defers to the other's authority or manufactures
-disagreement. The writer owns the technical decision; findings never widen
-scope or authorization.
+Every review is a discussion between peers: a finding is a proposal, not an
+instruction, admissible only as [review.template.md](assets/review.template.md)
+says. The writer owns the technical decision; neither side defers to
+authority, and findings never widen scope or authorization.
 
-1. **Answer.** The writer assesses each finding: accept (a short reason and
-   the action), counter-propose (the alternative and its tradeoff) or
-   disagree (evidence: `path:line`, a test, a counterexample run). Disputed
-   fixes wait until the discussion settles.
-2. **Check first.** When a fact is disputed, the writer first runs a cheap
-   check that tells the positions apart; it settles only what it
-   distinguishes.
-3. **Exchange.** When every finding is plainly accepted, no reply is sent.
-   Otherwise one reply goes back to the same reviewer conversation
-   (`Start-Worker.ps1 -ResumeFrom`), which answers each: accept, counter or
-   hold. At most two exchanges per round; stop earlier when settled or when
-   neither side adds evidence. Exchanges are not reviews and get no retry.
-4. **Adjudicate.** A dispute still open goes to the Lead (or the adjudicator
-   it delegates to), which decides from the governing contract, both
-   positions and the evidence, never a label or either side's confidence:
-   `fix` (an established violation), `close` (contradicted, unsupported or
-   out of scope, with the reason), `open` (acceptance unproven: it stops
-   dependent work) or `user` (a business or authorization decision).
-5. **Record.** Each finding's disposition with its reason, and the exchange
-   runs, go in the plan's review line and the delegate's result.
+1. **Blind pass.** A round's reviewers read one revision without seeing
+   each other's findings.
+2. **Answer.** The writer merges the findings into one ledger (IDs,
+   source) and answers each: accept, counter (alternative and tradeoff),
+   disagree (evidence: `path:line`, a test, a counterexample) or question.
+   Disputed fixes wait. A `question` about a missing business bound closes
+   only with a source or the user's answer, never by argument.
+3. **Check first.** A disputed fact first gets a cheap check that tells the
+   positions apart.
+4. **Exchange.** While a finding is disputed, each reviewer concerned
+   resumes its session with the changed ledger
+   ([review-exchange.template.md](assets/review-exchange.template.md)):
+   accept, counter or hold, conceding only to evidence it checked. At most the kind's `max_exchanges` (2); stop when an
+   exchange moves no position and adds no evidence.
+5. **Verify.** An accepted finding closes when its raiser, or the next
+   round, verifies the fix: `fixed-and-verified`,
+   `closed-with-reason` or `open`.
+6. **Adjudicate.** An open dispute goes to the Lead (or its adjudicator),
+   decided from the governing contract and evidence, never a head count
+   or confidence; overruling a `hold` answers its argument with a
+   source, evidence or the admissibility rule. Decisions: `fix`, `close`
+   (with the reason), `open` (acceptance unproven: it stops dependent work)
+   or `user` (a business or authorization decision).
+7. **Record.** Dispositions with reasons, reviewers' actual models and
+   exchange runs go in the plan's review line and the result.
 
 ## Questions
 

@@ -23,6 +23,77 @@ reviewers.
 - **Sizes.** Return rough `step_sizes` (`S`/`M`/`L` from the changed areas,
   the tests moved and the new mechanisms) and suggested slices in `handoff`.
   They guide scheduling, not slice boundaries.
+- **Plan review.** The stage's review kind (normally `planning`) reviews the
+  written artifact (Reviews). When the stage's `review` also names a
+  `structural` kind, the plan review uses it instead when the plan adds a new
+  concept, abstraction, option, public contract, schema or migration; the
+  plan's review line says which kind and why. The same applies to every document
+  stage (Product Brief, Functional Specification, Architecture Design,
+  Feature Map): the artifact is that document, its criteria the owning
+  Skill's `references/review-criteria.md`.
+
+## Reviews
+
+Config `reviews` defines review kinds; a stage's `review` names the kind for
+each of its reviews (`planning` for document and plan stages; `slice` and
+`integration` for delivery; `general` and `correctness` for the general
+review). A kind maps each role to an ordered list of configured workers.
+
+- **Resolve.** For each role take the first worker whose vendor differs from
+  the writer's and that no earlier role of the same review took while another
+  qualified worker remains; across roles prefer workers of different
+  vendors. Resolve the whole panel before starting it, keep the result for
+  the stage, and record each reviewer's model and effort. A change of
+  config, writer model or availability is resolved again and reported; never
+  fall back to another worker silently during a review.
+- **Prompt.** One prompt per reviewer from
+  [review.template.md](../assets/review.template.md), with the role's section
+  of [review-roles.md](../assets/review-roles.md) and, for documents and
+  plans, the owning lifecycle Skill's `references/review-criteria.md`, each
+  copied verbatim, never written from memory. Name the recorded bounds the
+  reviewer must check against.
+- **Panel round.** Start every reviewer of the round, wait for all, then run
+  Review Discussion (SKILL.md): one ledger, the exchanges below, verification
+  of accepted fixes. After fixes, only the reviewers whose findings changed
+  verify, each in its session; a new full round follows only a rewrite of the
+  artifact.
+- **Sessions.** A review subject is one artifact under review in one stage:
+  the document or plan, one slice, the integration diff, the general review,
+  the correctness diff. Every later run of a reviewer on the same subject
+  (exchanges, verification, later rounds) resumes that reviewer's previous run
+  (`-ResumeFrom`) with a prompt from
+  [review-exchange.template.md](../assets/review-exchange.template.md), so it
+  keeps its reading and its positions. A new subject (the next slice, the
+  next item, the general review after delivery) starts a fresh session. Start
+  a fresh session on the same subject also after a rewrite of the artifact,
+  when the resolved worker changes, or when the reviewer's last run reported
+  a context (without one, a total) above `limits.reviewer_context_k` K
+  tokens (cli-worker `usage`); its prompt is the full review
+  template with the ledger so far as `Earlier rounds`.
+- **Exchange.** After the writer answers the merged ledger, exchanges run
+  while a finding is disputed: countered, disagreed or held, or an accepted
+  remedy another reviewer disputes or that adds a mechanism. Each exchange
+  resumes every reviewer that raised or disputes such a finding, with the
+  ledger rows changed since its last reply; the writer then answers each new
+  counter or hold (accept, counter, disagree with evidence, or a cheap check
+  that tells the positions apart). Stop when nothing is disputed, when an
+  exchange changes no position and adds no evidence, or after the kind's
+  `max_exchanges` (else `limits.max_exchanges`, default 2). Disputes still
+  open go to adjudication (SKILL.md, Review Discussion), business decisions
+  to the user. A reviewer changes position only on evidence it checked (a
+  source line, a test, a counterexample), never on the writer's argument
+  alone; an argument already answered is not new evidence.
+- **Missing bounds.** A `question` about a missing business bound (tolerance,
+  range, scale, horizon, trust boundary, failure handling, manual fallback)
+  closes only with a source that records the bound or the user's answer,
+  never with the writer's or a reviewer's argument, and is not exchanged. The
+  writer records it as a Question (SKILL.md, Questions) and marks it `user`
+  in the ledger; dependent work waits (Gate 4). A reviewer's withdrawal
+  without a source or an answer leaves it open.
+- **Usage.** Record each reviewer run's `usage` (cli-worker run record) in
+  the review line. The stage result's `reviewer_usage` adds up each reviewer
+  session: the last run's total for agy and Codex (a resumed run reports the
+  whole conversation), the sum of its runs for claude.
 
 ## Delivery
 
@@ -39,9 +110,8 @@ reviewers.
   finished implementation is committed before the integration review. A
   policy that forbids every commit cannot complete the item; say so before
   delivery.
-- **Slice review.** One correctness round with
-  [review-delivery.template.md](../assets/review-delivery.template.md) in its
-  slice form, on the diff from the last slice review's reviewed SHA (the
+- **Slice review.** One round of the `slice` review kind (role `rigor`,
+  code, slice form), on the diff from the last slice review's reviewed SHA (the
   item's base for the first) to the slice commit, so fixes awaiting
   verification are read too; later Steps are pending; the writer pauses
   while it runs. Findings are settled (SKILL.md, Review Discussion), then
@@ -54,9 +124,10 @@ reviewers.
   round left is a Question. A finding that shows the plan's design wrong for
   later Steps is fixed in the plan when it stays in scope, otherwise it is a
   Question. The plan's review line names the slice's Steps, the round, the
-  reviewed SHA or snapshot and the fixes awaiting verification.
-- **Integration review.** It closes delivery: the correctness lens with the
-  delivery template in its integration form, against `max_reviews`, once
+  reviewed SHA or snapshot and the fixes awaiting verification, besides the
+  Review Count fields.
+- **Integration review.** It closes delivery: the `integration` review kind
+  (role `rigor`, code, integration form), against `max_reviews`, once
   every Step and the item's checks are done. It reads slice-reviewed code for
   how the Steps fit together (contracts across Steps, end-to-end gates,
   document consistency, open slice findings) and, in full, the commits no
@@ -69,28 +140,39 @@ reviewers.
 
 A fresh writer (stage `feature-review`), in this order:
 
-1. The `complexity` lens with
-   [review-complexity.template.md](../assets/review-complexity.template.md) on
-   the whole item diff. `simplify` is advice; only `blocking` gates, and a fix
-   for a `blocking` finding gets a re-review by that lens.
+1. The `general` review kind (role `simplicity`, code) on the whole item
+   diff, with the plan's `Non-goals and precision` and the recorded bounds as
+   its sources. `simplify` is advice; only `blocking` gates, and a fix for a
+   `blocking` finding gets a re-review by that reviewer.
 2. Apply the `simplify` findings you accept, rebut the rest in the plan, and
    rerun the checks the edits affect.
-3. When those edits touched code, tests or config, one correctness round
-   with the stage's `correctness_lens` on the diff since the delivery's
-   reviewed SHA. A finding that needs a behavior change returns `incomplete`
-   with `next: delivery`.
-4. Last, with `doc_polish` in the stage: a fresh delegate with the polish
-   model (never a CLI worker), briefed from
+3. When those edits touched code, tests or config, one round of the stage's
+   `correctness` review kind (role `rigor`, code, correctness form) on the
+   diff since the delivery's reviewed SHA. A finding that needs a behavior
+   change returns `incomplete` with `next: delivery`.
+4. Last, with `doc_polish` in the stage and only when a review flagged
+   readability or the item materially changed a user-facing document: a
+   fresh delegate with the polish model (never a CLI worker), briefed from
    [doc-polish.template.md](../assets/doc-polish.template.md), edits wording
    only in the documents the item changed; read its diff, run the document
    checks and commit it.
 5. Closeout: the status row (`verified`), the plan's retirement, the result.
 
+**Folded general review.** When the stage config allows it
+(`fold_into_integration: structural`) and the item adds no new concept,
+abstraction, option, public contract, schema or migration, the integration
+review also carries the `simplicity` checks in the same reviewer's prompt,
+and the general review is only steps 2 to 5. When the combined scope does not
+fit one bounded review, keep them separate.
+
 ## Review Count
 
-`limits.max_reviews` counts completed reviews per lens and stage; a retry
-after an execution failure does not count. After each round the plan gets
-one line per lens: run name, reviewed SHA, completed count, retries used (a
+The review kind's `max_reviews` (else `limits.max_reviews`) counts completed
+rounds per review kind and stage; a panel round counts once, exchanges and
+verification replies do not count, and a retry after an execution failure
+does not count. After each round the plan gets one line per reviewer: role,
+model and effort, run name and session, exchanges used, token usage, reviewed
+SHA, completed count, retries used (a
 retry is written there before it starts), open findings, next action. A new
 writer continues from that line. A fix made after the last allowed review is
 committed, and the writer asks for a waiver or one more review (a Question).
@@ -98,11 +180,8 @@ A waiver ends `done-unreviewed` with the open fix and the user's words.
 
 ## Work
 
-- Do the work yourself; start reviewers through `cli-worker` with a prompt
-  from the lens's template ([plan](../assets/review-plan.template.md),
-  [complexity](../assets/review-complexity.template.md),
-  [delivery](../assets/review-delivery.template.md)), filled in, never
-  written from memory.
+- Do the work yourself; start reviewers through `cli-worker` with prompts
+  built as Reviews says.
 - Commit when the brief authorizes it and update the delivery status the
   project keeps (for example its Feature Map row).
 - **Output hygiene.** Read files by range or search, not whole; run builds

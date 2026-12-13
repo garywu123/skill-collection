@@ -43,7 +43,11 @@ IDs spaced by ten, such as `F10`, `F20`, and `F30`, unique across every child
 map; the unused numbers between them are reserved for inserted Features. Never
 reuse or renumber an ID, including existing ones.
 Put only MVP features in the main table; mention later ideas in one short
-section when needed.
+section when needed. Record in `## Stage Exclusions` what this map's stage
+deliberately leaves out of its rows and any manual fallback users rely on
+meanwhile, each with its source; write only exclusions the user or an upstream
+document decided. A reviewer finding about a listed exclusion is answered by
+citing it; changing one needs the user.
 
 A Feature Map or child map has a budget of 1,500 words and a Roadmap 2,000.
 Past it, first remove repeated upstream content, history and status narrative,

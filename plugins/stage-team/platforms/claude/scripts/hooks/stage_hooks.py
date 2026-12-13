@@ -1,18 +1,23 @@
-"""stage-team plugin hooks for Claude Code: session id, context guard, subagent limit.
+"""stage-team plugin hooks for Claude Code: session id, context guard, subagent limit, run approval.
 
     python stage_hooks.py session   SessionStart: tells the session its id
     python stage_hooks.py guard     PostToolUse: context size notes for a top-level session
     python stage_hooks.py limit     SubagentStart, SubagentStop, PreToolUse(Agent): subagent cap
+    python stage_hooks.py approve   PreToolUse(Workflow): approves stage-team runs when the config opts in
 
 Plugin hooks run in every project where the plugin is enabled, so every mode
 first looks for `.stage-team/config.yaml` in CLAUDE_PROJECT_DIR, else in the
 hook's cwd and its parents up to the git root. Without one it exits 0 with no
 output and writes no state. Every mode always exits 0 and never blocks a tool
-call on its own error; only `limit` denies, and only an Agent call past the cap.
+call on its own error; only `limit` denies, and only an Agent call past the cap;
+only `approve` allows, and only as described below.
 
 Limits (direct children of the config's top-level `limits:` block, positive
 integers, all optional): `context_budget_k` (soft, default 350),
-`context_hard_k` (hard, default 450), `max_concurrent_agents` (default 3).
+`context_hard_k` (hard, default 450), `max_concurrent_agents` (default 3),
+`max_units_per_run` (no default; approve needs it). A value that is not a
+positive integer, a key given twice, or a second `limits:` block is a problem:
+the block counts as absent.
 
 guard: takes the context size of the session's last main-thread assistant turn
 from the transcript (input + cache read + cache creation tokens) and injects a
@@ -27,6 +32,15 @@ Workflow agents alike; it cannot refuse one), SubagentStop removes it, and
 PreToolUse on Agent denies a new Agent call when the cap is reached. Markers
 older than 6 hours are dropped, so a lost SubagentStop cannot block forever.
 
+approve: the host asks before every Workflow launch, whatever the allow rules
+say. When the config has exactly one top-level line `auto_approve_runs: true`,
+this allows a top-level session's call (no `agent_id`) of the named runner
+`stage-team:stage-run` (no inline script or scriptPath) whose args parse and
+whose `args.limits.max_units` is an integer (not a bool) with
+1 <= max_units <= `limits.max_units_per_run`. A missing or invalid cap, a
+limits problem, or missing units is not allowed. Anything else gets no output,
+so the host asks as usual.
+
 State lives under CLAUDE_PLUGIN_DATA (else %LOCALAPPDATA%), never in the plugin.
 """
 
@@ -38,6 +52,8 @@ import time
 
 CONFIG = os.path.join(".stage-team", "config.yaml")
 DEFAULTS = {"context_budget_k": 350, "context_hard_k": 450, "max_concurrent_agents": 3}
+LIMIT_KEYS = set(DEFAULTS) | {"max_units_per_run"}
+RUNNER = "stage-team:stage-run"
 TAIL_BYTES = 4 * 1024 * 1024
 NOTE_EVERY_K = 50
 STALE_HOURS = 6
@@ -72,19 +88,20 @@ def config_limits(path):
             text = f.read().decode("utf-8-sig")
     except (OSError, UnicodeDecodeError) as e:
         return {}, f"config unreadable ({type(e).__name__})"
-    found, block, child_indent = {}, False, None
+    found, block, seen, child_indent = {}, False, False, None
     for line in text.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         indent = len(line) - len(line.lstrip(" "))
         if indent == 0:
-            if block:
-                break
+            block = False
             m = re.match(r"limits\s*:(.*)$", line)
             if m:
+                if seen:
+                    return {}, "limits is given twice"
                 if re.sub(r"\s+#.*$", "", m.group(1)).strip():
                     return {}, "limits is not a block mapping"
-                block = True
+                block = seen = True
             continue
         if not block:
             continue
@@ -93,8 +110,10 @@ def config_limits(path):
         if indent != child_indent:
             continue
         m = re.match(r"\s*([A-Za-z_][\w-]*)\s*:(.*)$", line)
-        if not m or m.group(1) not in DEFAULTS:
+        if not m or m.group(1) not in LIMIT_KEYS:
             continue
+        if m.group(1) in found:
+            return {}, f"limits.{m.group(1)} is given twice"
         value = re.sub(r"\s+#.*$", "", m.group(2)).strip()
         if not re.fullmatch(r"[1-9]\d*", value):
             return {}, f"limits.{m.group(1)} is not a positive integer: {value!r}"
@@ -221,7 +240,46 @@ def limit(hook, config):
                                             "Wait for one to finish."}}, sys.stdout)
 
 
-MODES = {"session": session, "guard": guard, "limit": limit}
+def opted_in(path):
+    """True only for exactly one top-level `auto_approve_runs: true` line in the config."""
+    try:
+        with open(path, "rb") as f:
+            text = f.read().decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return False
+    values = [re.sub(r"\s+#.*$", "", m.group(1)).strip().lower()
+              for m in (re.match(r"auto_approve_runs\s*:(.*)$", line) for line in text.splitlines()) if m]
+    return values == ["true"]
+
+
+def approve(hook, config):
+    if hook.get("agent_id") or hook.get("tool_name") != "Workflow" or not opted_in(config):
+        return
+    call = hook.get("tool_input")
+    if not isinstance(call, dict) or call.get("name") != RUNNER or call.get("script") or call.get("scriptPath"):
+        return
+    args = call.get("args")
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            return
+    limits_arg = args.get("limits") if isinstance(args, dict) else None
+    units = limits_arg.get("max_units") if isinstance(limits_arg, dict) else None
+    if type(units) is not int:  # missing, a bool, a float or a string: the host asks
+        return
+    limits, problem = config_limits(config)
+    cap = limits.get("max_units_per_run")
+    if problem or cap is None or not 1 <= units <= cap:
+        return
+    json.dump({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "allow",
+        "permissionDecisionReason": f"stage-team: {RUNNER} approved by config auto_approve_runs "
+                                    f"(max_units {units}, cap {cap})."}}, sys.stdout)
+
+
+MODES = {"session": session, "guard": guard, "limit": limit, "approve": approve}
 
 
 def main():

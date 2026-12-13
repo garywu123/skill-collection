@@ -2,7 +2,7 @@
 
 How the stage-team playbook runs on Antigravity (App, or the interactive `agy`
 CLI; verified with `agy` 1.5.29). The Lead is the session the user started,
-with any model, including an Orchestrator model.
+with any model (Orchestrator included).
 
 ## Modes
 
@@ -23,9 +23,9 @@ work itself. Start a new Lead conversation when its context gets long;
 STATUS.md carries the state.
 
 With an Orchestrator model the planner is this Lead and its executor shares
-its context: the executor only runs the runner and STATUS.md edits. Set the
-models in App Settings > Models > Orchestrator Settings (the CLI keeps its
-own, set by `/model`): a strong planner (Gemini 4 Neon High or Claude Opus)
+its context: the executor only runs the runner and STATUS.md edits. Set them
+in App Settings > Models > Orchestrator Settings (the CLI uses its own
+`/model`): a strong planner (Gemini 4 Neon High or Claude Opus)
 and a light executor (Neon Low). The preflight reports which models ran.
 
 ## Identity
@@ -49,7 +49,7 @@ this exact file, so a plugin update asks again.
 ## Models
 
 `models.antigravity` holds tiers; there is no effort. Measured with an
-Orchestrator (Neon) Lead: `inherit` ran the Lead's (planner's) model, `pro`
+Orchestrator (Neon) Lead: `inherit` ran the Lead's model, `pro`
 Gemini 4 Hydrogen XHigh, `flash` Hydrogen High. The default
 [config](../assets/config.example.yaml) gives architect and judge `inherit`,
 programmer `pro`, polish `flash`. Pass them as `model` with these agents:
@@ -60,25 +60,25 @@ programmer `pro`, polish `flash`. Pass them as `model` with these agents:
 "polish": { "model": "flash", "skill": "humanizer" }
 ```
 
-Writers here are Gemini (or the Lead's model): reviewers default to Codex.
-An `agy` executor reviews only work a Codex executor wrote (SKILL.md,
-Gate 6).
+Writers here are Gemini (or the Lead's model with `inherit`), so reviews
+resolve to Claude and Codex (SKILL.md, Gate 6).
 
 `stage-adjudicator` is read-only by its tool list. In subagent mode pass the
 role's tier as `Model` on `invoke_subagent`.
 
 ## Workers
 
-Start a CLI worker and wait for it in one `run_command`; a worker started by
-a command that has returned is killed with it (`runner gone`):
+Start a CLI worker and wait for it in one `run_command`; a worker dies with the
+command that started it (`runner gone`), so never pass `-MaxWaitSeconds`:
 
 ```text
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& '<cli-worker>/scripts/Start-Worker.ps1' -Name <run> -WorkDir . -PromptFile <brief> -Visibility log -LogDir .stage-team/logs -Model <model> -Effort <effort>; & '<cli-worker>/scripts/Wait-Worker.ps1' -Name <run>"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& '<cli-worker>/scripts/Start-Worker.ps1' -Name <run> -WorkDir . -PromptFile <brief> -Visibility log -LogDir .stage-team/logs -Provider <provider> -Model <model> -Effort <effort>; & '<cli-worker>/scripts/Wait-Worker.ps1' -Name <run>"
 ```
 
-An `agy` executor adds `-Provider agy`, takes a model id from `agy models`
-and no `-Effort`. A reply uses the same form with `-ResumeFrom <run>` instead
-of `-WorkDir`. CLI paths come from the machine's `providers.json` (cli-worker,
+A panel round starts all reviewers (`-StartCheckSeconds 0`), then waits for
+each, in one `run_command`. An `agy` worker takes a model id from
+`agy models` and no `-Effort`. A resumed run uses the same form with
+`-ResumeFrom <run>` instead of `-WorkDir`. CLI paths come from the machine's `providers.json` (cli-worker,
 Providers).
 Wait for `run_command`'s end notice, then read the answer file. Always use
 `-Visibility log` (child windows are not shown). Status checks and
@@ -99,7 +99,7 @@ verified build and test commands). Never use
 Install per project: copy the built plugin to
 `<project>/.agents/plugins/stage-team/` and add `.agents/plugins/` to
 `.git/info/exclude`. When another `stage-team` or `cli-worker` skill is
-also listed (for example under `~/.agents/skills/`), the Lead loads the copy
+also listed, the Lead loads the copy
 under `.agents/plugins/stage-team/` and passes its folder as `skill_path`;
 units and workers use the `cli-worker` beside it.
 

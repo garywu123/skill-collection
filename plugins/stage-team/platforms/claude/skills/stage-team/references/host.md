@@ -1,7 +1,7 @@
 # Host: Claude Code
 
 How the stage-team playbook runs on Claude Code (CLI, desktop or IDE) with
-this plugin installed. The Lead is the session the user started, in normal or
+this plugin. The Lead is the session the user started, in normal or
 ultracode mode.
 
 ## Modes
@@ -19,8 +19,7 @@ stages. It never reads source, builds or tests for a stage itself.
 
 In ultracode the Lead plans workflows by default. Stage work still goes only
 through the runner below: never an ad-hoc Workflow script, `scriptPath` or a
-copy of the runner, and never the runner source. Discussion, status and small
-edits stay in the Lead without a workflow.
+copy of the runner, and never the runner source.
 
 ## Identity
 
@@ -43,9 +42,6 @@ session; do not poll. The result is the returned object. An interrupted run
 `resumeFromRunId: "<its run id>"`: finished units replay from cache. With
 changed args, start a new run instead.
 
-Approve the workflow with "don't ask again", or allow
-`Workflow(stage-team:stage-run)` (Permissions).
-
 ## Models
 
 `models.claude` holds per-role model ids (`opus`, `sonnet`, `haiku`, or a full
@@ -54,7 +50,10 @@ both every time: in run arguments as `{ "model": ..., "effort": ... }` for
 `writer` (the stage role), `judge` and `polish`; on the Agent tool as its
 `model` and `effort`. An omitted effort is inherited from the Lead.
 
-Writers are Claude, so reviewers default to Codex (SKILL.md, Gate 6).
+Writers are Claude, so the config's preference lists resolve to Codex and
+Antigravity reviewers here (for example `bounds`: Gemini, `rigor`: Astra);
+a Claude reviewer only joins a panel that already has another vendor
+(SKILL.md, Gate 6).
 
 ## Workers
 
@@ -65,8 +64,8 @@ this Skill. Then wait:
   -Name <run>` as a background command and end the turn; the host wakes the
   session when it returns.
 - **Workflow unit or subagent**: nothing wakes it after its turn ends. Run
-  `Wait-Worker.ps1` in the foreground with the tool's longest timeout
-  (600000 ms), again after each timeout, until it returns.
+  `Wait-Worker.ps1 -Name <run> -MaxWaitSeconds 480` in the foreground (tool
+  timeout 600000 ms) and again while the row has `WaitExpired`.
 
 ## Hooks
 
@@ -75,13 +74,16 @@ The plugin's hooks act only in a project with `.stage-team/config.yaml`:
 - **Context notes.** After each tool call of a top-level session the hook
   reads its context size and adds a note at each 50K, past
   `limits.context_budget_k` and after every call past
-  `limits.context_hard_k`. These are the context notes session-mode.md uses.
-  Units and subagents get none; they size work by Units, Size.
+  `limits.context_hard_k` (session-mode.md). Units and subagents get none.
 - **Subagent cap.** At most `limits.max_concurrent_agents` (default 3)
   running subagents per session; a further Agent call is denied. Workflow
   agents count but are not refused.
+- **Run approval.** The host's Workflow card (not a stage stop) ignores
+  allow rules. With `auto_approve_runs: true`, set only on the user's
+  request, the hook approves a top-level runner call with integer
+  `limits.max_units` from 1 to the required `limits.max_units_per_run`.
 
-Remove hooks a project installed by hand for the same purpose (an
+Remove hand-installed project hooks for the same purpose (an
 `agent_limit.py` or `context_guard.py` entry in `.claude/settings*.json`), or
 they run twice.
 
@@ -91,7 +93,7 @@ A plugin cannot add allow rules. For runs without prompts, init reports these
 for the project's `.claude/settings.local.json`: `Workflow(stage-team:stage-run)`,
 the `cli-worker` scripts run through PowerShell, `git add`, `git commit`, and
 the project's verified build and test commands; and permission mode `auto`
-or `acceptEdits`. Units inherit the session's permission mode; a refused call
+(`acceptEdits` asks more). Units inherit the session's mode; a refused call
 shows in `host_notes`.
 
 ## Install

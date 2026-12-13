@@ -1,0 +1,71 @@
+# stage-team defaults for Codex (references/host.md). Init fills run_prefix.
+schema_version: 3
+run_prefix: <checkout folder name>
+visibility: log
+log_dir: .stage-team/logs
+status_path: STATUS.md
+persona_path: docs/persona.md
+# Stage Team orchestration. The Lead selects its own model and effort in Codex.
+delegation: workflow
+
+limits:
+  max_reviews: 3
+  max_slice_reviews: 2
+  max_exchanges: 2
+  reviewer_context_k: 400
+  worker_timeout_minutes: 30
+  max_units_per_run: 10
+
+roles:
+  architect:  { brief: "solution architect for this product" }
+  programmer: { brief: "implements and tests to the plan" }
+
+# Model and reasoning effort for each runner role. The runner can use a
+# different effort for each role in the same workflow.
+models:
+  codex:
+    architect:  { model: gpt-6.3-astra, effort: medium }
+    programmer: { model: gpt-6.2-sol, effort: medium }
+    judge:      { model: gpt-6.3-astra, effort: high }   # read-only adjudication of unresolved review disputes
+    polish:     { model: gpt-6.1-terra, effort: low, advisor: neo_low }  # advisor names a read-only executor
+
+# CLI executors (verify availability on the signed-in account):
+# codex  | GPT model ID (e.g. gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra)
+#        | effort: low, medium, high, xhigh, max, ultra, or persistent when the model supports it
+# claude | opus, sonnet, haiku, or a full Claude model ID
+#        | optional effort: low, medium, high, xhigh, max, according to the model
+# agy    | model ID from agy models (Neon suffixes: low, medium, high, xhigh)
+#        | optional effort: low, medium, high, xhigh, max, according to the model
+#        | use the model suffix to pin Neon effort in these examples. Read-only worker.
+executors:
+  opus_med:  { provider: claude, model: opus, effort: medium }
+  opus_high: { provider: claude, model: opus, effort: high }
+  neon_high: { provider: agy, model: gemini-4-neon-high }
+  neo_med:   { provider: agy, model: gemini-4-neon-medium }
+  neo_low:   { provider: agy, model: gemini-4-neon-low }
+
+reviews:
+  planning_light: { max_reviews: 2, roles: { bounds: [neon_high, opus_med], rigor: [opus_med, neon_high] } }
+  planning_deep:  { max_reviews: 2, roles: { bounds: [neon_high, opus_high], rigor: [opus_high, neon_high] } }
+  bounds_single:  { max_reviews: 2, roles: { bounds: [opus_med, neon_high] } }
+  plan_single:    { max_reviews: 2, roles: { rigor: [opus_high, neon_high] } }
+  slice:          { roles: { rigor: [opus_high, neon_high] } }
+  integration:    { roles: { rigor: [opus_med, neon_high] } }
+  general:        { roles: { simplicity: [opus_med, neon_high] } }
+  correctness:    { roles: { rigor: [opus_high, neon_high] } }
+
+stages:
+  product-brief:       { skill: product-brief, role: architect, executor: self, review: planning_light }
+  functional-spec:     { skill: functional-spec, role: architect, executor: self, review: planning_light }
+  architecture-design: { skill: architecture-design, role: architect, executor: self, review: planning_deep }
+  feature-map:         { skill: feature-map, role: architect, executor: self, review: bounds_single }
+  feature-plan:        { skill: feature-plan, role: architect, executor: self,
+                         review: { planning: plan_single, structural: planning_deep } }
+  feature-delivery:    { skill: feature-delivery, role: programmer, executor: self,
+                         review: { slice: slice, integration: integration } }
+  feature-review:      { skill: feature-delivery, role: architect, executor: self,
+                         review: { general: general, correctness: correctness },
+                         fold_into_integration: structural,
+                         doc_polish: { skill: humanizer, when: flagged_or_user_doc_changed } }
+
+sequence: [feature-plan, feature-delivery, feature-review]

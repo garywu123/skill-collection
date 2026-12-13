@@ -116,7 +116,7 @@ session: <stage session id>
 result: done-reviewed   # done-unreviewed | incomplete | blocked | failed
 reviewed_sha: <sha>
 closeout_sha: <sha>     # or checkpoint_sha for incomplete
-reviews: {engineering: 1, slice: 4}
+reviews: {integration: 1, slice: 4}   # rounds per review kind; the plan has models, exchanges and usage
 steps_done: {40: ~100, 50: null}   # delivery: rough context growth per Step, or null
 ended_at: done          # delivery: done | target | soft | hard | interrupted
 next: none

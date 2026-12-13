@@ -91,10 +91,14 @@ Skill that is not recorded by the manifest or explicit retirement list.
 
 Plugins are never copied into a Skill directory. `scripts/deploy-plugin/Deploy-Plugins.ps1`
 installs those listed in `scripts/deploy-plugin/deploy-plugins.json` on their
-`targets`. For `claude` it builds `plugins/<name>/dist/claude/`, adds that
-folder as a user-scope local marketplace, and installs the plugin in user
-scope when missing; later builds are read in place after a restart or
-`/reload-plugins`. Other targets are not supported yet. Run it with
+`targets`. For `claude` it builds `plugins/<name>/dist/claude/`, copies it
+as a release snapshot to `~/.claude/plugin-releases/<marketplace>/` (the
+previous release moves to `<marketplace>.previous/`), points the user-scope
+local marketplace at that snapshot, and installs or updates the plugin in
+user scope. Claude Code reads a local marketplace in place, so only a
+deployment reaches sessions (after a restart or `/reload-plugins`); a build
+alone does not. Codex uses the local marketplace commands in the
+[Stage Team plugin guide](../../../plugins/stage-team/README.md). Run the script with
 `-ListOnly` first and report the planned marketplace and install changes;
 deploy on the user's go-ahead. A Skill moved into a plugin gets `targets`
 without that host in `deploy-skills.json` (Procedure, step 4).

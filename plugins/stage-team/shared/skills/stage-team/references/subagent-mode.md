@@ -11,7 +11,7 @@ stage role's model from config. One delegate writes at a time.
 2. **Scope first** (SKILL.md, Gates 1) for an item's first stage.
 3. **Write the brief** from [brief.template.md](../assets/brief.template.md):
    goal, sources, outputs and writable paths, writer, acceptance, stopping
-   point, lenses, limits. The brief is the delegate's only context; point to
+   point, reviews (kind, roles and resolved models), limits. The brief is the delegate's only context; point to
    files instead of pasting them.
 4. **Update STATUS.md** (stage started, owner) before launch.
 5. **Launch the delegate** with the brief and the lifecycle Skill it must

@@ -24,7 +24,7 @@ if (!A.item && !A.preflight) {
 }
 const SKILL = A.skill || 'stage-team'
 const SKILL_PATH = A.skill_path || ''
-const MAX_UNITS = Number((A.limits && A.limits.max_units) || 6)
+const MAX_UNITS = Number((A.limits && A.limits.max_units) || 10)
 const ITEM = A.item
 const STAGE = A.stage
 const BRIEF = A.brief
@@ -47,7 +47,7 @@ const UNIT = {
     checks: strList('check run and its result'),
     findings: strList('each review finding with its disposition'),
     fixes_awaiting: strList('fixes recorded as awaiting verification by a later review'),
-    reviews: { type: 'string', description: 'completed reviews per lens, slice rounds apart' },
+    reviews: { type: 'string', description: 'completed rounds per review kind, slice rounds apart, with per reviewer role: actual model, exchanges used and token usage' },
     steps_done: STR_LIST,
     step_sizes: { type: 'string', description: 'plan stage: rough S/M/L per Step' },
     decisions: STR_LIST,
@@ -106,9 +106,11 @@ function opts(role, label, phaseName, schema) {
 }
 
 // A unit that dies, is skipped or throws returns null.
-async function run(prompt, role, schema, label, phaseName) {
+async function run(prompt, role, schema, label, phaseName, documents) {
   try {
-    const r = await agent(prompt, opts(role, label, phaseName, schema))
+    const options = opts(role, label, phaseName, schema)
+    if (role?.advisor && documents) options.documents = documents
+    const r = await agent(prompt, options)
     if (r === null || r === undefined) log(`${label} died or was skipped`)
     return r === undefined ? null : r
   } catch (e) {
@@ -195,7 +197,7 @@ for (let n = 1; n <= MAX_UNITS; n++) {
     const notes = await run(`${COMMON}\nYou are the doc-polish unit of ${ITEM}: follow the ${SKILL} Skill's ` +
       `assets/doc-polish.template.md, filled from the brief ${BRIEF}` +
       (p.skill ? `, with the \`${p.skill}\` Skill` : '') + `. Documents: ${polishDocs.join(', ')}.`,
-    p, null, 'doc polish', 'Polish')
+    p, null, 'doc polish', 'Polish', polishDocs)
     carry = `Doc polish ran on ${polishDocs.join(', ')} (uncommitted). Its notes:\n` +
       (notes || '(no answer: the polish agent died; say so and close out without it)') +
       '\nRead its diff, run the document checks, commit it, then close out (General review, step 5).'

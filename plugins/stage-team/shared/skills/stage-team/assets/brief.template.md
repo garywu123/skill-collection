@@ -9,8 +9,8 @@
 - **Writer:** <self | executor spec>
 - **Acceptance:** <checks that decide done>
 - **Out of scope:** <non-goals, precision not needed>
-- **Review lenses:** <[business, engineering] | none (waived by: "<user's words>")>
+- **Reviews:** <kind -> role: model, effort (resolved, stage-work.md Reviews); recorded bounds to check against | none (waived by: "<user's words>")>
 - **Persona:** <path and its source (user interview of <date>), or none>
-- **Limits:** <time per worker, 2 revision rounds per lens>
+- **Limits:** <time per worker, review rounds and `max_exchanges` per kind>
 - **Stop:** <when to stop and report>
 - **Report:** returned as text, not a file; ≤ 300 words: result state, artifact paths, finding dispositions (only here), questions for the user, worker run names and session ids, workers stopped.

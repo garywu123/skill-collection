@@ -1,0 +1,12 @@
+{
+  "name": "skill-collection-local",
+  "interface": { "displayName": "Skill Collection Local" },
+  "plugins": [
+    {
+      "name": "stage-team",
+      "source": { "source": "local", "path": "./stage-team" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}

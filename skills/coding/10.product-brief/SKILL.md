@@ -29,7 +29,8 @@ Infer the intent from the request once the Skill has been invoked.
   discovery evidence and the rules below. Report findings with locations and
   the evidence for each; do not edit any file or run the write procedure.
   When a persona file exists, also run its persona pass and report those
-  questions apart from the findings.
+  questions apart from the findings. Use
+  [review criteria](references/review-criteria.md) as the checklist.
 
 Interview from concrete tasks: ask the user to walk through one real task -
 who starts it, with what input, what they do, and what result they need -
