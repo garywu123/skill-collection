@@ -169,7 +169,8 @@ result. A `design` row uses its owning Skill's stage review and closes there
 after its document checks; the design documents stay. A `light` cleanup gets
 one review of `stages.feature-plan.review`'s `planning` kind instead of code
 reviews, against its owning Skill's criteria, else the sources it documents;
-a `mechanical` one gets none.
+a `mechanical` one gets none unless it deletes material of uncertain
+ownership.
 
 **Closeout** belongs to the last stage: apply the accepted fixes, complete
 any required independent verification, record the results and, when
