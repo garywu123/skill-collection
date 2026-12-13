@@ -36,9 +36,9 @@ and stop. A `light` Plan aims at 500 words and never skips the impact
 analysis or open questions: the change and exclusions; every affected
 producer and consumer; open decisions, each with an example; the smallest
 proof as cases and a focused filter; and one results line. Confirm the class
-against the consumers and tests you find; on a stronger signal, such as an
-undecided cross-row contract or a hidden consumer, escalate it the same way
-with the reason; never downgrade it silently.
+against the consumers and tests you find; on a stronger signal, such as a
+hidden consumer, escalate it the same way with the reason; never downgrade
+it silently.
 
 ## Output
 
@@ -127,12 +127,11 @@ design, then intermediate contracts such as the Architecture Design or
 Testing Strategy, then Storyboards and Map rows, then this Plan. Report a
 linked source that still contradicts the change to its owner instead of
 planning against either version. A replacement the Plan's Sources record as
-already decided by the user or the owner, such as a decided review item, is
-not a conflict: plan against it before the owner text changes;
-`feature-delivery` writes it into the owner. Add one `## Decisions` line with
-the reason and impact, and an external change-request link when the
-organization requires one; reset only the results and segments the change
-invalidates. Never rewrite an authoritative input or an expected result to
+decided by the user or the owner, such as a review item, is not a conflict:
+plan against it before the owner text changes; `feature-delivery` writes it
+into the owner. Add one `## Decisions` line (reason, impact, and any required
+external change-request link) and reset only the results and segments the
+change invalidates. Never rewrite an authoritative input or an expected result to
 make a failing test pass.
 
 ## Risks And Questions
@@ -249,13 +248,12 @@ Reserve a final integration segment for the whole Feature's acceptance checks,
 the Testing Strategy's `fast` regression when production code changes, and the
 `Feature gate` suites whose property this row owns or a dependent row needs
 now; name them, or state that none applies. Other gates and `stage` suites run
-at their checkpoint or development exit; note what the row contributes. When
-the Testing Strategy runs several gates through one command, filter to the
-owning gate classes unless project rules require the complete command, and
-report the gap for `testing-strategy`.
-Earlier segments list only focused and consumer checks, so each runs once. Name each segment's focused checks as a
-runnable command or test filter, never "run the tests", so the executor does
-not fall back to the whole suite; a single-segment Plan names them apart from
+at their checkpoint or development exit; note what the row contributes. When one
+command runs several gates, filter to this row's gates unless project rules
+require the complete command, and report the gap for `testing-strategy`.
+Earlier segments list only focused and consumer checks, so each runs once,
+each as a runnable command or test filter, never "run the tests", so the
+executor does not fall back to the whole suite; a single-segment Plan names them apart from
 the final regression run. Reconcile Plan commands, Testing Strategy triggers and
 any orchestrator-configured checks, and name who runs each; an undefined
 `fast` suite does not imply the full suite, unless running the whole suite
@@ -266,10 +264,8 @@ IDs, reset the original baseline, or replenish the run's review budget.
 
 ## Change Plans
 
-Plan a Change Map code row above `mechanical`, or one decision that changes
-behavior several delivered Features own, as one Change Plan instead of
-reopening each Feature Plan, so the change is designed, delivered, reviewed
-and regression-tested once. Differences from `feature` mode:
+Write one Change Plan (Mode) instead of reopening each Feature Plan, so the
+change is designed, delivered, reviewed and regression-tested once. Differences from `feature` mode:
 
 - Sources name the Change Map row or the decision's owner (a specification
   or design section or a review finding) and every affected Map row.

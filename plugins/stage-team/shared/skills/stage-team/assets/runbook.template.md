@@ -16,7 +16,7 @@ follow the stage-team Skill. Project specifics:
   status file, and for the first row that is not `verified` starts its
   Feature Lead (<when the user authorized running the rows in order | on the
   user's go-ahead>).
-- **Feature Lead** aligns the item's scope with the user, then runs the
+- **Feature Lead** (in workflow mode, the Lead itself) aligns the item's scope with the user, then runs the
   item's sequence (stage-team Skill, Stop and Profiles); by default a plan
   session, delivery sessions and a general review session.
 - **Writer** of each stage commits on `<branch>` with subjects starting with
@@ -47,13 +47,10 @@ follow the stage-team Skill. Project specifics:
    until no blocking finding is open; the session then reports
    `done-reviewed`, or closes the item when delivery is its last stage.
 5. **General review** (review session, or folded into step 4 as the profile
-   says). Run stage-team General Review: the `simplicity` review, the
-   accepted `simplify` edits with their checks and any correctness round, and
-   polish only when flagged. A finding that needs a behavior change goes back
-   to delivery.
+   says). Run stage-team General Review; a finding that needs a behavior
+   change goes back to delivery.
 6. **Close** (last stage). Record the review results (stage-team Review
-   Count), set the row `verified` with the commit, retire the Plan, commit,
-   and report.
+   Count), close out as stage-team Closeout says, commit, and report.
 
 Which edits a review still covers follows stage-team Gate 2.
 
@@ -71,8 +68,8 @@ has no open blocking finding on the final revision. No session edits a test or t
 ## 3. Stop And Ask
 
 A question whose answer changes scope, an authoritative contract, limits or
-authorization is a Question in the Plan, with a concrete example; the session
-that meets it asks the user directly (the stage-team Skill's Questions rule).
+authorization is a Question in the Plan, with a concrete example; it reaches the
+user as the stage-team Skill's Questions rule says.
 Ordinary implementation details the session decides and records in the Plan. A blocking finding left at the review
 limit, a check that still fails, or a worker still failed after recovery also
 stops the stage.

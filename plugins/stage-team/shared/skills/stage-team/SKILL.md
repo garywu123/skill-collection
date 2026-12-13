@@ -171,7 +171,8 @@ user's go-ahead unless the user authorized a sequence. An item's stages come
 from `row_kinds` by the kind of its map row, else `profiles` by its weight
 class, else config `sequence`, while review depth always follows its class; the Lead runs it in order without
 asking, and its last stage closes the item out (stage-work.md, Profiles). On
-`incomplete` the Lead starts the same stage again without asking; it never
+`incomplete` the Lead starts the stage its `next` names, else the same one,
+without asking; it never
 reruns `blocked` without the user's answers, and stops on `failed`. Move to
 the next item only when the user authorized running the map's rows in order.
 Never end a turn silently: say what waits on the user.

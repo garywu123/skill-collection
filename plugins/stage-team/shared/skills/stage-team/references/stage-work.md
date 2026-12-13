@@ -93,8 +93,9 @@ review). A kind maps each role to an ordered list of configured workers.
   finished implementation is committed before the integration review. A
   policy that forbids every commit cannot complete the item; say so before
   delivery.
-- **Slice review.** For the slices the profile's `slice_review` selects
-  (else every slice), one round of the `slice` review kind (role `rigor`,
+- **Slice review.** For each slice before the last that the profile's
+  `slice_review` selects (else every slice before the last; integration reads
+  the last), one round of the `slice` review kind (role `rigor`,
   code, slice form), on the diff from the last slice review's reviewed SHA (the
   item's base for the first) to the slice commit, so fixes awaiting
   verification are read too; later Steps are pending; the writer pauses
@@ -127,8 +128,8 @@ is the last stage), in this order:
 
 1. The `general` review kind (role `simplicity`, code) on the whole item
    diff, with the plan's `Non-goals and precision` and the recorded bounds as
-   its sources. `simplify` is advice; only `blocking` gates, and a fix for a
-   `blocking` finding gets a re-review by that reviewer.
+   its sources. `simplify` is advice; only `blocking` gates, and its fix is
+   verified by impact (SKILL.md, Review Discussion).
 2. Apply the `simplify` findings you accept, rebut the rest in the plan, and
    rerun the checks the edits affect.
 3. When those edits touched code, tests or config, one round of
@@ -164,17 +165,16 @@ Values of config `profiles` and `row_kinds` (SKILL.md, Stop):
 - `general`: `folded` or `separate`.
 
 A non-code row has no plan and records its review line in the stage
-result. A `design` row uses its stage's review. A `light` cleanup gets one
-review of the kind `stages.feature-plan.review` names for `planning`, against
-its owning Skill's criteria, else the sources it documents; a `mechanical`
-one gets none.
+result. A `design` row uses its owning Skill's stage review and closes there
+after its document checks; the design documents stay. A `light` cleanup gets
+one review, of the kind `stages.feature-plan.review` names for `planning`,
+instead of the stage's code reviews, against its owning Skill's criteria,
+else the sources it documents; a `mechanical` one gets none.
 
 **Closeout** belongs to the last stage: apply the accepted fixes, complete
-any required independent verification, record the results, mark the row
-`verified`, and retire the plan when `feature-delivery` allows it (a
-validation Plan or an unplaced decision keeps it). A `design` row closes in the
-stage of its document's owning Skill after its review and document checks;
-the design documents stay.
+any required independent verification, record the results and, when
+`feature-delivery` allows it, mark the row `verified` and retire the plan;
+otherwise keep both and report what remains.
 
 ## Review Count
 

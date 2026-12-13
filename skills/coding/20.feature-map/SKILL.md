@@ -101,8 +101,8 @@ table, else [the default classes](references/weight-classes.md)
 (`mechanical`, `light`, `standard` or `heavy`), by failure consequence and
 independence of proof, not size, with no small-map exemption. A non-code row
 also names its kind, `design` or `cleanup` (documents only; executable
-cleanup is a code row). The class sets the default Plan, review and suite
-obligations; record only an exception, with its reason. Slices, commands and
+cleanup is a code row). Record only an exception to the class's default
+Plan, review and suite obligations, with its reason; slices, commands and
 reviewers stay in the Plan.
 
 A `## Checkpoints` section names each shared expensive check before

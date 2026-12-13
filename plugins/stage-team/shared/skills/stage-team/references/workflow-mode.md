@@ -32,7 +32,8 @@ level: no Feature Lead and no stage sessions.
     with its example and proposal); the answers go into the delivery run's
     `answers`. After the item's last stage, clear its worker logs
     (workers.md, Logs).
-  - `incomplete`: start the same stage again without asking.
+  - `incomplete`: start the stage `next` names, else the same stage again,
+    without asking.
   - `blocked`: ask the user each question in their language, with its
     example; settle each open dispute yourself from the evidence or ask; then
     start the same stage again with the answers in `answers`. A
@@ -121,7 +122,8 @@ runner's schema. It follows SKILL.md, [stage-work.md](stage-work.md) and
 - **Disputes.** A dispute still open after Review Discussion goes in
   `disputes` and is not fixed; the decision comes back in the next prompt.
 - **Doc polish.** A review unit with every review settled returns the
-  documents the item changed in `ready_for_polish`; the next unit reads the
+  documents the item changed in `ready_for_polish` when a review flagged
+  readability, else closes out; the next unit reads the
   polish diff, checks, commits and closes out.
 - **Files.** Write the plan, code, tests and documents the brief allows;
   never STATUS.md, report or claim files. Commit locally as the brief allows;

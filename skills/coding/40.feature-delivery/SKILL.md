@@ -33,7 +33,9 @@ existing code is evidence, not authority.
 
 A `mechanical` or `cleanup` change needs no Plan: its Map row, or without
 a map the user's request for that one change, is the instruction, so make its one change, run its equivalence or document check,
-record the result on the row, and close out. Otherwise stop and report the
+record the result on the row, and close out after any independent review its
+class requires (a `light` cleanup's document review, or deletion of material
+whose ownership is uncertain). Otherwise stop and report the
 missing item when the feature has no plan, its sources conflict, or an
 unresolved decision changes observable behavior. A replacement
 that the Plan's Sources record as already decided is not a conflict; implement
