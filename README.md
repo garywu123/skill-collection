@@ -1,7 +1,7 @@
 # Skill Collection
 
 Reusable [Agent Skills](https://code.visualstudio.com/docs/copilot/customization/custom-instructions)
-for GitHub Copilot, Claude Code, and Codex/Agents — designed, tested, and
+for Claude Code and Codex/Agents — designed, tested, and
 deployed from this one repository instead of copy-pasted between projects.
 
 This repository is a Skill *authoring workspace*, not an application. See
@@ -16,16 +16,20 @@ human-facing overview.
 | [`skills/work/`](skills/work/README.md) | Presentation and workplace communication artifacts | [Work Skill Kit guide](docs/work-skill-kit.md) |
 
 Each collection owns its own `README.md` as the source of truth for its
-Skill list and capabilities. The guides under [`docs/`](docs/) are onboarding
-tutorials that walk through one real, end-to-end example per collection —
-they link back to the collection `README.md` rather than duplicating it.
+Skill list and capabilities. Each collection also has an onboarding tutorial
+with one real, end-to-end example: the coding one is in
+[`skills/coding/_doc/`](skills/coding/_doc/coding-skill-kit.md) and the work one
+is in [`docs/`](docs/work-skill-kit.md), next to the sample documents under
+`docs/diagram-conversion/`. Tutorials link back to the collection `README.md`
+rather than duplicating it.
 
 For a one-off consult or review by another model, see
 [`cli-worker`](plugins/stage-team/shared/skills/cli-worker/SKILL.md); for
 formal multi-stage development with independent reviews, see
 [`stage-team`](plugins/stage-team/shared/skills/stage-team/SKILL.md). Both
 ship only in the [stage-team plugin](plugins/stage-team/README.md)
-for Claude Code, local Codex, and project-scoped Google Antigravity.
+for Claude Code and local Codex (the Antigravity overlay is stopped and not
+deployed).
 
 Reusable development tools are listed under [`tools/`](tools/README.md), including the [SQLFluff formatting package](tools/sqlfluff/README.md).
 
@@ -36,11 +40,14 @@ Reusable development tools are listed under [`tools/`](tools/README.md), includi
 skill-collection/
 ├── AGENTS.md                  # canonical contributor rules (read this first)
 ├── docs/
-│   └── work-skill-kit.md      # onboarding guide + real example (work collection)
+│   ├── work-skill-kit.md      # onboarding guide + real example (work collection)
+│   └── diagram-conversion/    # sample lifecycle documents
 ├── plugins/
 │   └── stage-team/            # stage-team as a host plugin: shared playbook + per-host overlay
 ├── scripts/
-│   ├── Install-Skills.ps1     # copy this repo's Skills into one target project
+│   ├── Install-Skills.ps1     # link (default) or copy this repo's Skills into one target project
+│   ├── skill-presets.json     # presets and target directories for Install-Skills.ps1
+│   ├── external-skills/       # public Git Skills: config, sync script, ignored cache
 │   ├── build-plugin/
 │   │   └── Build-Plugin.ps1   # assemble plugins/stage-team/dist/<host>/
 │   ├── deploy-plugin/
@@ -48,10 +55,12 @@ skill-collection/
 │   │   └── deploy-plugins.json
 │   └── deploy-skill/
 │       ├── Deploy-Skills.ps1  # sync configured Skills machine-wide
+│       ├── Install-WorkspaceSkill.ps1 # install skill-deployment into this project
 │       └── deploy-skills.json # explicit local + external Skill mappings and their targets
+├── tools/                     # reusable development tools (SQLFluff package)
 └── skills/
     ├── coding/                # product-brief -> ... -> feature-delivery, plus utilities
-    └── work/                  # crown-ppt
+    └── work/                  # crown-ppt, it-ticket-submission
 ```
 
 </details>
@@ -64,7 +73,7 @@ skill-collection/
 powershell -ExecutionPolicy Bypass -File scripts/Install-Skills.ps1
 ```
 
-**Deploy them machine-wide** for GitHub Copilot, Claude Code, and Codex/Agents
+**Deploy them machine-wide** for Claude Code and Codex/Agents
 (read [`skill-deployment`](skills/coding/skill-deployment/SKILL.md) first):
 
 ```powershell

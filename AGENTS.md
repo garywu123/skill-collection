@@ -2,8 +2,9 @@
 
 ## Purpose
 
-This repository designs, maintains, and deploys reusable agent Skills. Treat it
-as a Skill authoring workspace, not as an application repository. Keep this
+This repository designs, maintains, and deploys reusable agent Skills and the
+host plugins that package some of them. Treat it as a Skill authoring
+workspace, not as an application repository. Keep this
 file as routing and repository-wide guidance; put task procedures in the
 applicable `SKILL.md` and detailed material in that Skill's resources.
 
@@ -18,14 +19,17 @@ behavior into intended behavior.
 
 - `README.md` is the short human-facing overview and routes into `docs/` and
   each collection's `README.md`.
-- `docs/` contains onboarding tutorials, not capability sources of truth.
+- `docs/` contains the work-collection onboarding tutorial and sample
+  reference documents, not capability sources of truth. The coding tutorial is
+  `skills/coding/_doc/coding-skill-kit.md`.
 - `skills/coding/` contains software-delivery Skills. Read its `README.md`
   before changing those workflows.
 - `skills/work/` contains workplace-artifact Skills. Read its `README.md`
   before changing those workflows.
+- `plugins/` contains host plugins; `stage-team` and `cli-worker` live only in
+  `plugins/stage-team/`. Read its `README.md` before changing them.
+- `tools/` contains reusable development tools. Read `tools/README.md` first.
 - `scripts/` contains repository maintenance and deployment tools.
-- `_obsolete/` is historical evidence. Do not deploy, modify, or restore it
-  unless the user explicitly requests that scope.
 
 ## Boundaries
 
@@ -48,6 +52,8 @@ behavior into intended behavior.
    and remaining risk. After changing a coding Skill's behavior, run its
    scenarios in the user's local regression eval when one exists, and report
    the result or that it was not run.
+6. After changing `plugins/stage-team/`, run `scripts/build-plugin/Build-Plugin.ps1`
+   and `plugins/stage-team/tests/Test-Plugin.ps1`.
 
 ## Collection Maintenance
 
@@ -87,8 +93,12 @@ a machine-wide Skill.
 
 `scripts/deploy-skill/Deploy-Skills.ps1` deploys only mappings in
 `scripts/deploy-skill/deploy-skills.json` plus public Git Skills configured by
-`externalSkillConfigPath`. External repositories are cached under the ignored
-`scripts/external-skills/cache/`. Run it with `-ListOnly` to inspect mappings
+`externalSkillConfigPath`. Each mapping lists `targets` (`claude`, `agents`);
+a deployment clears its selected target directory except `preservedEntryNames`.
+`scripts/deploy-plugin/Deploy-Plugins.ps1` builds
+(`scripts/build-plugin/Build-Plugin.ps1`) and installs the plugins listed in
+`scripts/deploy-plugin/deploy-plugins.json`. External repositories are cached
+under the ignored `scripts/external-skills/cache/`. Run either script with `-ListOnly` to inspect mappings
 and cached revisions without cloning, pulling, or writing targets. A future
 collection is not deployed until the script is explicitly extended and
 validated for it.

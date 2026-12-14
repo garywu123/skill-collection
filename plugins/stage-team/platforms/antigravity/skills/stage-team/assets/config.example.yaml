@@ -36,8 +36,8 @@ models:                       # per host; the Lead uses the block of the host it
 #        | optional effort: low, medium, high, xhigh, max, according to the model
 #        | use the model suffix to pin Neon effort in these examples. Read-only worker.
 executors:                    # CLI workers through cli-worker (reviewers, and writers a stage assigns); vendor follows the model
-  astra_med:  { provider: codex,  model: gpt-6-astra, effort: medium }
-  astra_high: { provider: codex,  model: gpt-6-astra, effort: high }
+  astra_med:  { provider: codex,  model: gpt-6.3-astra, effort: medium }
+  astra_high: { provider: codex,  model: gpt-6.3-astra, effort: high }
   sol_high:   { provider: codex,  model: gpt-6.2-sol, effort: high }    # can write
   neon_high:  { provider: agy,    model: gemini-4-neon-high }           # read-only
   neo_med:   { provider: agy, model: gemini-4-neon-medium }

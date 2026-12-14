@@ -110,7 +110,9 @@ Status only becomes `verified` when every planned scenario has an actual
 passing result, not when the code merely compiles. When you select an
 independent review, finishing the code is only readiness; the Feature stays
 `in_progress` until that review passes. Delivery updates the Plan and the Map
-row only; it never edits an upstream document. The Plan starts with its current
+row, promotes durable decisions from the Plan into their owning document
+(default Architecture Design), and deletes the Plan at `verified`; it never
+rewrites upstream requirements or contracts to make a test pass. The Plan starts with its current
 execution position, so a new session can resume without the earlier chat.
 
 A bounded technical question without a Feature, such as whether a library meets

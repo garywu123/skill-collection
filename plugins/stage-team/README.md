@@ -17,9 +17,9 @@ one-off consult or review by another model.
 | Path | Holds |
 |---|---|
 | `shared/skills/stage-team/` | the host-neutral playbook: `SKILL.md` (roles, gates, routing), references per delegation mode, stage work, workers, init, and the templates |
-| `platforms/claude/` | `.claude-plugin/plugin.json`, `references/host.md`, the config defaults, the runner `workflows/stage-run.js` and `hooks/hooks.json` with `scripts/hooks/stage_hooks.py` (session id, context notes, subagent cap, opt-in run approval) |
+| `platforms/claude/` | `.claude-plugin/plugin.json`, `skills/stage-team/references/host.md`, the config defaults, the runner `workflows/stage-run.js` and `hooks/hooks.json` with `scripts/hooks/stage_hooks.py` (session id, context notes, subagent cap, opt-in run approval) |
 | `platforms/codex/` | Codex manifest, model defaults, session and compaction hooks, and the `codex exec` adapter for the stage runner |
-| `platforms/antigravity/` | `plugin.json`, the custom agents `stage-writer` and `stage-adjudicator`, `references/host.md`, the runner `scripts/stage_run.py` and a permissions example; stopped, not deployed |
+| `platforms/antigravity/` | `plugin.json`, the custom agents `stage-writer` and `stage-adjudicator`, `skills/stage-team/references/host.md`, the runner `skills/stage-team/scripts/stage_run.py` and a permissions example; stopped, not deployed |
 | `marketplace/claude/` | the local marketplace file the build puts beside the Claude plugin |
 | `marketplace/codex/` | the local marketplace file the build puts beside the Codex plugin |
 | `tests/` | runner cases for both runners, the hook tests, the cli-worker name check and the static checks |
@@ -123,6 +123,9 @@ claude plugin marketplace remove skill-collection-local
 ```
 
 ## Install on Antigravity
+
+This overlay is stopped and not deployed (see the Layout table); the steps below
+are kept for reference.
 
 Install per project, so the plugin's files are inside the workspace:
 

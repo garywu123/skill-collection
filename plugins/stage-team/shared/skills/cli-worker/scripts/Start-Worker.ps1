@@ -46,9 +46,9 @@ earlier run added stay readable under read-only, not writable.
 
 .EXAMPLE
 .\Start-Worker.ps1 -Name astra-review-r1 -WorkDir D:\repo -PromptFile D:\tmp\brief.md `
-  -Provider codex -Sandbox read-only -Model gpt-6.2-astra -Effort high
+  -Provider codex -Sandbox read-only -Model gpt-6.3-astra -Effort high
 .\Start-Worker.ps1 -Name notebook-consult-1 -WorkDir D:\notes -PromptFile D:\tmp\ask.md `
-  -Provider codex -Model gpt-6-astra -Effort medium -SkipGitRepoCheck
+  -Provider codex -Model gpt-6.3-astra -Effort medium -SkipGitRepoCheck
 .\Start-Worker.ps1 -Name astra-review-r1-reply-1 -ResumeFrom astra-review-r1 -PromptFile D:\tmp\reply.md
 #>
 [CmdletBinding()]

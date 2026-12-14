@@ -27,8 +27,9 @@ always stops at a review point before producing the final deliverable.
 ## Real example: a six-slide operations briefing
 
 These two prompts are taken directly from
-[`skills/work/README.md`](../skills/work/README.md), which documents the
-`crown-ppt` Skill this kit ships today.
+[`skills/work/README.md`](../skills/work/README.md), which documents
+`crown-ppt` (one of the Skills in `skills/work/`, alongside
+`it-ticket-submission`).
 
 ### 1. Design mode — propose the visual direction
 
