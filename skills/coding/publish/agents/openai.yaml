@@ -1,0 +1,3 @@
+interface:
+  display_name: "Publish"
+  short_description: "Review and prepare an independent release snapshot"
