@@ -93,6 +93,10 @@
             "name": "skill-authoring"
         },
         {
+            "source": "skills/coding/publish",
+            "name": "publish"
+        },
+        {
             "source": "skills/work/crown-ppt",
             "name": "crown-ppt"
         },

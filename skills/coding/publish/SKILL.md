@@ -5,7 +5,7 @@ description: Prepare or update a curated source release with independent Git his
 
 # Publish
 
-Run from the development repository root. Store project decisions in .publish/config.json and the public README in .publish/README.md. Keep .publish/run.local.*/ private and ignored. The publish branch has independent Git history.
+Run from the development repository root. Store project decisions in .publish/config.json and the public README in .publish/README.md. Keep release work folders (.publish/run.local.*/), review state (.publish/*.local.json), and Python bytecode (__pycache__/ and *.pyc) private and ignored. The publish branch has independent Git history.
 
 ## Scan the committed source
 
